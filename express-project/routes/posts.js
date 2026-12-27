@@ -622,8 +622,8 @@ router.post('/', authenticateToken, async (req, res) => {
     console.log('视频数据:', video ? JSON.stringify(video) : 'null');
     console.log('标签:', tags);
 
-    // 验证必填字段：发布（待审核）时要求标题和内容，草稿不强制要求
-    if (status !== POST_STATUS_DRAFT && (!title || !content)) {
+    // 发布（待审核）时要求标题和内容
+    if (!title || !content) {
       console.log('验证失败: 标题或内容为空');
       return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '发布时标题和内容不能为空' });
     }
@@ -749,22 +749,15 @@ router.post('/', authenticateToken, async (req, res) => {
 
     console.log(`创建笔记成功 - 用户ID: ${userId}, 笔记ID: ${postId}, 类型: ${postType}`);
 
-    // 待审核的笔记在 audit 表中登记审核记录，草稿不登记
-    if (status === POST_STATUS_PENDING) {
-      try {
-        await pool.execute(
-          'INSERT INTO audit (type, target_id, status) VALUES (?, ?, ?)',
-          [3, postId, 0]
-        );
-        console.log(`审核记录创建成功 - 笔记ID: ${postId}`);
-      } catch (error) {
-        console.error('创建审核记录失败:', error);
-      }
-    }
-
-    // 已发布笔记进入检索索引；待审/草稿等审核通过后再入队
-    if (status === 0) {
-      await markPostIndexDirty(postId)
+    // 待审核的笔记在 audit 表中登记审核记录
+    try {
+      await pool.execute(
+        'INSERT INTO audit (type, target_id, status) VALUES (?, ?, ?)',
+        [3, postId, 0]
+      );
+      console.log(`审核记录创建成功 - 笔记ID: ${postId}`);
+    } catch (error) {
+      console.error('创建审核记录失败:', error);
     }
 
     res.json({

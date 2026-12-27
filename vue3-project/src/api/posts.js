@@ -45,7 +45,6 @@ function transformPostData(backendPost) {
     author_verified_title: backendPost.verified_title || '',
     // 其他字段
     created_at: backendPost.created_at,
-    path: `/post/${backendPost.id}`,
     category: backendPost.category,
     type: backendPost.type || 1,
     author_auto_id: backendPost.author_auto_id,
