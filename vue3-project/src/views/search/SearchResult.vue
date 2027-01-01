@@ -196,7 +196,7 @@ async function searchContent(type = 'all', page = 1, limit = 20) {
                 }
             }
 
-            if (type === 'posts' || type === 'videos' || (type === 'all' && response.data.data)) {
+            if (type === 'posts' || type === 'videos' || (type === 'all' && response.data.list)) {
                 // 对于all类型，数据直接在response.data中；对于posts/videos类型，数据在response.data.posts中
                 const postsData = type === 'all' ? response.data : response.data.posts
                 handlePostResults(postsData, page)
@@ -209,18 +209,18 @@ async function searchContent(type = 'all', page = 1, limit = 20) {
                 }
 
                 // 只缓存第一页：缓存是用来秒开首屏的，翻页数据不该覆盖它
-                if (page === 1 && keyword.value.trim() && postsData && postsData.data && postsData.data.length > 0) {
+                if (page === 1 && keyword.value.trim() && postsData && postsData.list && postsData.list.length > 0) {
                     // 关键词是否变化：标签统计按词缓存，换 tag 不覆盖，保持标签行稳定
                     const keywordChanged = keyword.value.trim() !== cachedKeyword.value
                     // 根据类型分别缓存数据和标签统计
                     if (type === 'all') {
-                        cachedAllPosts.value = postsData.data
+                        cachedAllPosts.value = postsData.list
                         if (keywordChanged) cachedAllTagStats.value = currentTagStatsData
                     } else if (type === 'posts') {
-                        cachedPostsData.value = postsData.data
+                        cachedPostsData.value = postsData.list
                         if (keywordChanged) cachedPostsTagStats.value = currentTagStatsData
                     } else if (type === 'videos') {
-                        cachedVideosData.value = postsData.data
+                        cachedVideosData.value = postsData.list
                         if (keywordChanged) cachedVideosTagStats.value = currentTagStatsData
                     }
                     cachedPagination.value[type] = pg || null
@@ -294,8 +294,8 @@ function calculateTagStatsFromPosts(posts) {
 }
 
 function handleUserResults(usersData, page = 1) {
-    if (usersData && usersData.data && usersData.data.length > 0) {
-        const mapped = usersData.data.map(user => {
+    if (usersData && usersData.list && usersData.list.length > 0) {
+        const mapped = usersData.list.map(user => {
             const transformedUser = {
                 id: user.id,
                 nickname: user.nickname,
@@ -324,11 +324,11 @@ function handleUserResults(usersData, page = 1) {
 }
 
 function handlePostResults(postsData, page = 1) {
-    if (postsData && postsData.data && postsData.data.length > 0) {
+    if (postsData && postsData.list && postsData.list.length > 0) {
         // 翻页时追加，首屏则整体替换
         postResults.value = page > 1
-            ? [...postResults.value, ...postsData.data]
-            : [...postsData.data]
+            ? [...postResults.value, ...postsData.list]
+            : [...postsData.list]
     } else if (page === 1) {
         postResults.value = []
         // 如果搜索结果为空，清空对应的缓存（包括标签统计）

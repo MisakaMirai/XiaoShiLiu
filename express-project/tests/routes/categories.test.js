@@ -102,7 +102,7 @@ test('GET /api/categories 数据库异常时返回 500 与统一失败消息', a
     const res = await request(app).get('/api/categories')
 
     assert.equal(res.status, 500)
-    assert.deepEqual(res.body, { code: 500, message: '获取分类列表失败' })
+    assert.deepEqual(res.body, { code: 500, message: '获取分类列表失败', data: null })
   } finally {
     restore()
   }

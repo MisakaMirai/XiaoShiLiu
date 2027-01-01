@@ -40,8 +40,8 @@ async function loadSensitiveWords() {
       console.log(`白名单用户：${USER_WHITELIST.join(', ')}（这些用户的内容将跳过检测）`)
     }
     return true
-  } catch (error) {
-    console.error('违规词库加载失败:', error.message)
+  } catch (err) {
+    console.error('违规词库加载失败:', err.message)
     return false
   }
 }
@@ -518,8 +518,8 @@ async function runCheck() {
 async function main() {
   try {
     await runCheck()
-  } catch (error) {
-    console.error('违规词检测任务执行失败:', error)
+  } catch (err) {
+    console.error('违规词检测任务执行失败:', err)
     process.exit(1)
   }
 }

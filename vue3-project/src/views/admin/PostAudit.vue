@@ -274,7 +274,7 @@ async function loadList(showLoading = true) {
     const data = await readJson(await fetch(`${apiConfig.baseURL}/admin/posts-audit?${params}`, {
       headers: getAuthHeaders()
     }))
-    items.value = data.data || []
+    items.value = data.list || []
     Object.assign(pagination, data.pagination || { total: 0, pages: 0 })
 
     if (!items.value.length) {

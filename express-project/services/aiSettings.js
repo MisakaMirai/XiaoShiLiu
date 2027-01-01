@@ -41,10 +41,10 @@ async function getRagHealth() {
       model: data.model || null,
       modes: data.modes || null
     };
-  } catch (error) {
+  } catch (err) {
     return {
       ok: false,
-      message: error.name === 'AbortError' ? 'RAG 服务连接超时' : `RAG 服务不可用：${error.message}`
+      message: err.name === 'AbortError' ? 'RAG 服务连接超时' : `RAG 服务不可用：${err.message}`
     };
   } finally {
     clearTimeout(timer);
@@ -102,8 +102,8 @@ async function getAiStats() {
        LIMIT 8`
     );
     stats.recentUsage = recentUsage;
-  } catch (error) {
-    if (error.code !== 'ER_NO_SUCH_TABLE') throw error;
+  } catch (err) {
+    if (err.code !== 'ER_NO_SUCH_TABLE') throw err;
   }
 
   try {
@@ -126,8 +126,8 @@ async function getAiStats() {
        LIMIT 8`
     );
     stats.recentJobs = recentJobs;
-  } catch (error) {
-    if (error.code !== 'ER_NO_SUCH_TABLE') throw error;
+  } catch (err) {
+    if (err.code !== 'ER_NO_SUCH_TABLE') throw err;
   }
 
   try {
@@ -142,8 +142,8 @@ async function getAiStats() {
       done: counts[2] || 0,
       failed: counts[3] || 0
     };
-  } catch (error) {
-    if (error.code !== 'ER_NO_SUCH_TABLE') throw error;
+  } catch (err) {
+    if (err.code !== 'ER_NO_SUCH_TABLE') throw err;
   }
 
   return stats;
@@ -155,7 +155,7 @@ function validateUrl(value) {
     const url = new URL(value.trim());
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
     return url.toString().replace(/\/+$/, '');
-  } catch (error) {
+  } catch (err) {
     return null;
   }
 }
@@ -238,9 +238,9 @@ async function getAiSettings() {
   let rows = [];
   try {
     [rows] = await pool.query('SELECT setting_key, setting_value, updated_at FROM system_settings');
-  } catch (error) {
+  } catch (err) {
     // 线上没建 system_settings 时仍然能打开页面查看 .env 默认值
-    if (error.code !== 'ER_NO_SUCH_TABLE') throw error;
+    if (err.code !== 'ER_NO_SUCH_TABLE') throw err;
   }
   return {
     ...cloneSettings(),

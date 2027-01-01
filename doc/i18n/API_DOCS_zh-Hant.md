@@ -20,6 +20,10 @@
 }
 ```
 
+`code` 是響應體業務碼，HTTP 狀態碼在響應頭中單獨設置，兩者成對傳入、互不推導。`data` 恆定存在：沒有返回數據時為 `null`，錯誤響應同樣攜帶 `data: null`。
+
+分頁列表的載荷統一為 `data: { list: [...], pagination: { page, limit, total, pages } }`；頁數一律用 `pagination.pages`。不分頁的列表接口仍直接返回數組。
+
 ### 狀態碼說明
 - `200`: 請求成功
 - `400`: 請求參數錯誤
@@ -28,6 +32,7 @@
 - `404`: 資源不存在
 - `409`: 資源衝突（如郵箱、用戶ID已被佔用）
 - `500`: 伺服器內部錯誤
+- `503`: 服務暫不可用（如就緒檢查中資料庫不可訪問）
 
 ### 認證說明
 需要認證的接口在請求頭中攜帶存取令牌：
@@ -471,7 +476,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "users": [
+    "list": [
       {
         "id": 1,
         "user_id": "user001",
@@ -620,7 +625,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "following": [
+    "list": [
       {
         "id": 2,
         "user_id": "user002",
@@ -663,7 +668,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "followers": [
+    "list": [
       {
         "id": 3,
         "user_id": "user003",
@@ -702,7 +707,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "users": [
+    "list": [
       {
         "id": 1,
         "user_id": "user001",
@@ -786,7 +791,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 1,
         "title": "美麗的風景",
@@ -857,7 +862,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 2,
         "title": "精彩的瞬間",
@@ -916,42 +921,43 @@ GET /api/auth/check-user-id?user_id=user001
 
 ### 13. 查詢互關列表
 **接口地址**: `GET /api/users/:id/mutual-follows`
+**需要認證**: 否
 
 **路徑參數**:
 | 參數 | 類型 | 必填 | 說明 |
 |------|------|------|------|
-| id | int | 是 | 用戶ID |
+| id | 整數 | 是 | 用戶ID |
 
 **請求參數**:
 | 參數 | 類型 | 必填 | 說明 |
 |------|------|------|------|
-| 頁碼 | int | 否 | 頁碼，預設1 |
-| 每頁數量 | int | 否 | 每頁數量，預設20 |
+| page | 整數 | 否 | 頁碼，預設1 |
+| limit | 整數 | 否 | 每頁數量，預設20 |
 
 **響應示例**:
 ```json
 {
   "code": 200,
-  "message": "成功",
+  "message": "success",
   "data": {
-    "mutualFollows": [
+    "list": [
       {
         "id": 3,
         "user_id": "user003",
         "nickname": "用戶3",
         "avatar": "https://example.com/avatar3.jpg",
-        "個人簡介": "個人簡介",
-        "關注數": 8,
-        "粉絲數": 15,
-        "驗證": 0,
-        "關注時間": "2025-08-30T00:00:00.000Z"
+        "bio": "個人簡介",
+        "follow_count": 8,
+        "fans_count": 15,
+        "verified": 0,
+        "followed_at": "2025-08-30T00:00:00.000Z"
       }
     ],
-    "分頁": {
-      "頁碼": 1,
-      "限制": 20,
-      "總數": 5,
-      "頁數": 1
+    "pagination": {
+      "page": 1,
+      "limit": 20,
+      "total": 5,
+      "pages": 1
     }
   }
 }
@@ -1154,23 +1160,27 @@ GET /api/auth/check-user-id?user_id=user001
 {
   "code": 200,
   "message": "取得成功",
-  "data": [
-    {
-      "id": 1,
-      "name": "學習",
-      "category_title": "study",
-      "created_at": "2025-01-01T00:00:00.000Z",
-      "post_count": 15
+  "data": {
+    "list": [
+      {
+        "id": 1,
+        "name": "學習",
+        "category_title": "study",
+        "created_at": "2025-01-01T00:00:00.000Z",
+        "post_count": 15
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 10,
+      "total": 5,
+      "pages": 1
     }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 5,
-    "totalPages": 1
   }
 }
 ```
+
+列表位於 `data.list`，分頁信息位於 `data.pagination`。
 
 ### 3. 取得單個分類（管理員）
 **接口地址**: `GET /api/admin/categories/:id`
@@ -1324,7 +1334,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 1,
         "user_id": 1,
@@ -1382,7 +1392,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 1,
         "user_id": 2,
@@ -1642,7 +1652,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 1,
         "title": "草稿標題",
@@ -1690,7 +1700,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "comments": [
+    "list": [
       {
         "id": 1,
         "content": "這是一條普通評論",
@@ -1827,7 +1837,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "comments": [
+    "list": [
       {
         "id": 2,
         "content": "這是一條回覆",
@@ -1937,7 +1947,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 1,
         "type": "comment",
@@ -1979,7 +1989,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 2,
         "type": "like",
@@ -2021,7 +2031,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 3,
         "type": "follow",
@@ -2059,7 +2069,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 4,
         "type": "collection",
@@ -2100,7 +2110,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 1,
         "type": "comment",
@@ -2546,8 +2556,10 @@ GET /api/auth/check-user-id?user_id=user001
 {
   "code": 200,
   "message": "OK",
-  "timestamp": "2025-01-15T10:30:00.000Z",
-  "uptime": 3600.5
+  "data": {
+    "timestamp": "2025-01-15T10:30:00.000Z",
+    "uptime": 3600.5
+  }
 }
 ```
 
@@ -2555,13 +2567,14 @@ GET /api/auth/check-user-id?user_id=user001
 **接口地址**: `GET /api/health/ready`
 **需要認證**: 否
 
-對 MySQL 執行 `SELECT 1`，查詢逾時時間為 `2000ms`。資料庫可用返回 `200`，連線失敗或逾時返回 `503`。`GET /api/health` 保持原行為；`/api/health/ready` 額外驗證資料庫連通性。
+對 MySQL 執行 `SELECT 1`，查詢逾時時間為 `2000ms`。資料庫可用返回 `200`，連線失敗或逾時返回 `503`。`GET /api/health` 只返回進程健康資訊，不存取資料庫；`/api/health/ready` 額外驗證資料庫連通性。
 
 **成功響應示例**:
 ```json
 {
   "code": 200,
-  "message": "OK"
+  "message": "OK",
+  "data": null
 }
 ```
 
@@ -2569,7 +2582,8 @@ GET /api/auth/check-user-id?user_id=user001
 ```json
 {
   "code": 503,
-  "message": "Service Unavailable"
+  "message": "Service Unavailable",
+  "data": null
 }
 ```
 
@@ -2601,34 +2615,21 @@ GET /api/auth/check-user-id?user_id=user001
     "keyword": "生活",
     "tag": "",
     "type": "all",
-    "data": {
-      "posts": [
-        {
-          "id": 1,
-          "title": "生活小記",
-          "content": "今天的生活很美好",
-          "author_id": 1,
-          "author_name": "用戶1",
-          "author_avatar": "https://img.example.com/avatar1.jpg",
-          "created_at": "2025-08-30T00:00:00.000Z",
-          "likes_count": 10,
-          "comments_count": 5,
-          "is_liked": false,
-          "is_favorited": false
-        }
-      ],
-      "users": [
-        {
-          "id": 1,
-          "username": "用戶1",
-          "nickname": "用戶1",
-          "avatar": "https://img.example.com/avatar1.jpg",
-          "bio": "熱愛生活",
-          "verified": 0,
-          "is_following": false
-        }
-      ]
-    },
+    "list": [
+      {
+        "id": 1,
+        "title": "生活小記",
+        "content": "今天的生活很美好",
+        "author_id": 1,
+        "author_name": "用戶1",
+        "author_avatar": "https://img.example.com/avatar1.jpg",
+        "created_at": "2025-08-30T00:00:00.000Z",
+        "likes_count": 10,
+        "comments_count": 5,
+        "is_liked": false,
+        "is_favorited": false
+      }
+    ],
     "tagStats": [
       {
         "name": "生活",
@@ -2639,11 +2640,13 @@ GET /api/auth/check-user-id?user_id=user001
       "page": 1,
       "limit": 20,
       "total": 100,
-      "totalPages": 5
+      "pages": 5
     }
   }
 }
 ```
+
+`type=posts` 或 `videos` 時，筆記列表位於 `data.posts.list`，分頁位於 `data.posts.pagination`；`type=users` 時，用戶列表位於 `data.users.list`，分頁位於 `data.users.pagination`。
 
 ---
 
@@ -3189,7 +3192,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "audits": [
+    "list": [
       {
         "id": 1,
         "user_id": 1,
@@ -3593,7 +3596,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "data": [
+    "list": [
       {
         "id": 1,
         "reporter_id": 2,
@@ -3614,7 +3617,7 @@ GET /api/auth/check-user-id?user_id=user001
       "page": 1,
       "limit": 10,
       "total": 1,
-      "totalPages": 1
+      "pages": 1
     }
   }
 }
@@ -3837,4 +3840,3 @@ example();
 8. **搜尋功能**: 搜尋功能支持標題和內容的模糊匹配
 9. **通知系統**: 評論、按讚、關注等操作會自動生成通知
 10. **數據驗證**: 用戶註冊時會驗證用戶ID唯一性和密碼強度（6-20位）
-

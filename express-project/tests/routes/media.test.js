@@ -71,7 +71,7 @@ test('GET /api/media/:hash 支持 Range 分段请求', async () => {
 test('GET /api/media/:hash 对非法哈希返回 400，对不存在的文件返回 404', async () => {
   const invalid = await request(app).get('/api/media/not-a-hash')
   assert.equal(invalid.status, 400)
-  assert.deepEqual(invalid.body, { code: 400, message: '文件访问失败' })
+  assert.deepEqual(invalid.body, { code: 400, message: '文件访问失败', data: null })
 
   const uppercase = await request(app).get(`/api/media/${'A'.repeat(64)}`)
   assert.equal(uppercase.status, 400)
@@ -79,12 +79,12 @@ test('GET /api/media/:hash 对非法哈希返回 400，对不存在的文件返�
 
   const missing = await request(app).get(`/api/media/${'b'.repeat(64)}`)
   assert.equal(missing.status, 404)
-  assert.deepEqual(missing.body, { code: 404, message: '文件访问失败' })
+  assert.deepEqual(missing.body, { code: 404, message: '文件访问失败', data: null })
 })
 
 test('GET /api/media/:hash 目录存在但没有白名单扩展名时返回 404', async () => {
   const hash = storeMedia('plain text', '.txt')
   const res = await request(app).get(`/api/media/${hash}`)
   assert.equal(res.status, 404)
-  assert.deepEqual(res.body, { code: 404, message: '文件访问失败' })
+  assert.deepEqual(res.body, { code: 404, message: '文件访问失败', data: null })
 })

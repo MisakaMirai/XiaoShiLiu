@@ -90,8 +90,8 @@ async function clearImageDescriptionJobs(imageIds = []) {
   if (!ids.length) return;
   try {
     await pool.query('DELETE FROM image_description_jobs WHERE image_id IN (?)', [ids]);
-  } catch (error) {
-    if (error.code !== 'ER_NO_SUCH_TABLE') throw error;
+  } catch (err) {
+    if (err.code !== 'ER_NO_SUCH_TABLE') throw err;
   }
 }
 
@@ -180,7 +180,7 @@ async function processJob(row) {
       cost: result.cost,
       latencyMs: Date.now() - startedAt
     });
-  } catch (error) {
+  } catch (err) {
     const terminal = attempt >= cfg.maxAttempts;
     const backoffMs = Math.min(5 * 60 * 1000 * (2 ** (attempt - 1)), 60 * 60 * 1000);
     await pool.execute(
@@ -190,7 +190,7 @@ async function processJob(row) {
     await settleJob(
       row,
       terminal ? 3 : 0,
-      error.message || '图片描述生成失败',
+      err.message || '图片描述生成失败',
       terminal ? null : new Date(Date.now() + backoffMs)
     );
     await recordAiUsage({
@@ -201,9 +201,9 @@ async function processJob(row) {
       imageId: row.image_id,
       status: 1,
       latencyMs: Date.now() - startedAt,
-      errorCode: truncate(error.message, 64)
+      errorCode: truncate(err.message, 64)
     });
-    console.warn(`图片描述失败（图片 ${row.image_id}，第 ${attempt} 次）:`, error.message);
+    console.warn(`图片描述失败（图片 ${row.image_id}，第 ${attempt} 次）:`, err.message);
   }
 }
 
@@ -219,8 +219,8 @@ async function resetStuckJobs() {
        SET status = 0, next_run_at = NOW()
        WHERE status = 1 AND updated_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE)`
     );
-  } catch (error) {
-    if (error.code !== 'ER_NO_SUCH_TABLE') throw error;
+  } catch (err) {
+    if (err.code !== 'ER_NO_SUCH_TABLE') throw err;
   }
 }
 
@@ -257,9 +257,9 @@ async function runOnce() {
     for (let i = 0; i < jobs.length; i += cfg.concurrency) {
       await Promise.all(jobs.slice(i, i + cfg.concurrency).map(processJob));
     }
-  } catch (error) {
-    if (error.code !== 'ER_NO_SUCH_TABLE') {
-      console.warn('图片描述队列执行失败:', error.message);
+  } catch (err) {
+    if (err.code !== 'ER_NO_SUCH_TABLE') {
+      console.warn('图片描述队列执行失败:', err.message);
     }
   } finally {
     running = false;

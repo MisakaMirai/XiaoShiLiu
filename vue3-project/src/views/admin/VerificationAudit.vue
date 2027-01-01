@@ -205,8 +205,8 @@ async function loadList(showLoading = true) {
     const result = await readJson(await fetch(`${apiConfig.baseURL}/admin/verification-audit?${params}`, {
       headers: getAuthHeaders()
     }))
-    items.value = result.data || []
-    const total = Number(result.total) || 0
+    items.value = result.list || []
+    const total = Number(result.pagination && result.pagination.total) || 0
     pagination.total = total
     pagination.pages = Math.ceil(total / pagination.limit)
 

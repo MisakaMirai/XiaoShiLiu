@@ -17,14 +17,12 @@ const { evaluateContent } = require('../services/aiAudit')
 const { enqueueImageDescriptions, clearImageDescriptionJobs } = require('../services/imageDescriptionJobs')
 const { markPostIndexDirty } = require('../services/indexJobs')
 const { findSensitiveWords, findSensitiveWordMatches } = require('../scripts/local-sensitive-word-check')
+const { success, error } = require('../utils/responseHelper')
 
 // 受限部署（演示站）统一拦截后台写操作；本地默认开启，线上用 FEATURE_ADMIN_WRITE=false 关闭
 router.use((req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || features.adminWrite) return next()
-  return res.status(HTTP_STATUS.FORBIDDEN).json({
-    code: RESPONSE_CODES.FORBIDDEN,
-    message: '演示站已关闭后台写操作'
-  })
+  return error(res, '演示站已关闭后台写操作', RESPONSE_CODES.FORBIDDEN, HTTP_STATUS.FORBIDDEN)
 })
 
 // 实时诊断笔记的标题/内容/标签是否命中违规词，供审核页展示与管理员的判定依据
@@ -683,7 +681,7 @@ const postsCrudConfig = {
           .map(row => row.id)
 
         if (matchedIds.length === 0) {
-          return { data: [], pagination: { page, limit, total: 0, pages: 0 } }
+          return { list: [], pagination: { page, limit, total: 0, pages: 0 } }
         }
 
         whereClause += whereClause ? ` AND p.id IN (${matchedIds.map(() => '?').join(',')})` : ` WHERE p.id IN (${matchedIds.map(() => '?').join(',')})`
@@ -791,7 +789,7 @@ const postsCrudConfig = {
       }
 
       return {
-        data: posts,
+        list: posts,
         pagination: {
           page,
           limit,
@@ -822,21 +820,14 @@ router.get('/posts-audit/stats', adminAuth, async (req, res) => {
        FROM audit WHERE type = 3`
     )
     const stat = rows[0]
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        pending: Number(pendingRow.pending) || 0,
-        approved: Number(stat.approved) || 0,
-        rejected: Number(stat.rejected) || 0
-      }
-    })
-  } catch (error) {
-    console.error('获取笔记审核统计失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '获取笔记审核统计失败'
-    })
+    success(res, {
+      pending: Number(pendingRow.pending) || 0,
+      approved: Number(stat.approved) || 0,
+      rejected: Number(stat.rejected) || 0
+    }, 'success')
+  } catch (err) {
+    console.error('获取笔记审核统计失败:', err)
+    error(res, '获取笔记审核统计失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -849,10 +840,7 @@ router.put('/posts-audit/:id/approve', adminAuth, async (req, res) => {
     // 检查笔记是否存在
     const [postResult] = await pool.execute('SELECT id FROM posts WHERE id = ?', [String(postId)])
     if (postResult.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '笔记不存在'
-      })
+      return error(res, '笔记不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
 
     // 更新笔记状态为已发布
@@ -888,8 +876,8 @@ router.put('/posts-audit/:id/approve', adminAuth, async (req, res) => {
                 await NotificationHelper.insertNotification(pool, mentionNotificationData)
               }
             }
-          } catch (error) {
-            console.error('处理@用户通知失败 - 用户: %s:', mentionedUser.userId, error)
+          } catch (err) {
+            console.error('处理@用户通知失败 - 用户: %s:', mentionedUser.userId, err)
           }
         }
       }
@@ -903,16 +891,10 @@ router.put('/posts-audit/:id/approve', adminAuth, async (req, res) => {
 
     await markPostIndexDirty(postId)
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '审核通过成功'
-    })
-  } catch (error) {
-    console.error('审核通过失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '审核通过失败'
-    })
+    success(res, null, '审核通过成功')
+  } catch (err) {
+    console.error('审核通过失败:', err)
+    error(res, '审核通过失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -928,10 +910,7 @@ router.put('/posts-audit/:id/reject', adminAuth, async (req, res) => {
       [String(postId)]
     )
     if (postResult.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '笔记不存在'
-      })
+      return error(res, '笔记不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
 
     const post = postResult[0]
@@ -977,16 +956,10 @@ router.put('/posts-audit/:id/reject', adminAuth, async (req, res) => {
 
     await markPostIndexDirty(postId, 1)
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '拒绝发布成功'
-    })
-  } catch (error) {
-    console.error('拒绝发布失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '拒绝发布失败'
-    })
+    success(res, null, '拒绝发布成功')
+  } catch (err) {
+    console.error('拒绝发布失败:', err)
+    error(res, '拒绝发布失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -1002,22 +975,12 @@ router.get('/posts/:id', adminAuth, async (req, res) => {
   try {
     const result = await postsCrudConfig.customQueries.getOne(req)
     if (!result) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '笔记不存在'
-      })
+      return error(res, '笔记不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: result
-    })
-  } catch (error) {
-    console.error('获取笔记详情失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '获取笔记详情失败'
-    })
+    success(res, result, 'success')
+  } catch (err) {
+    console.error('获取笔记详情失败:', err)
+    error(res, '获取笔记详情失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -1128,7 +1091,7 @@ const commentsCrudConfig = {
           .map(row => row.id)
 
         if (matchedIds.length === 0) {
-          return { data: [], pagination: { page, limit, total: 0, pages: 0 } }
+          return { list: [], pagination: { page, limit, total: 0, pages: 0 } }
         }
 
         whereClause += whereClause ? ` AND c.id IN (${matchedIds.map(() => '?').join(',')})` : ` WHERE c.id IN (${matchedIds.map(() => '?').join(',')})`
@@ -1221,7 +1184,7 @@ const commentsCrudConfig = {
       }
 
       return {
-        data: comments,
+        list: comments,
         pagination: {
           page,
           limit,
@@ -1261,21 +1224,14 @@ router.get('/comments-audit/stats', adminAuth, async (req, res) => {
        FROM audit WHERE type = 4`
     )
     const stat = rows[0]
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        pending: Number(pendingRow.pending) || 0,
-        approved: Number(stat.approved) || 0,
-        rejected: Number(stat.rejected) || 0
-      }
-    })
-  } catch (error) {
-    console.error('获取评论审核统计失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '获取评论审核统计失败'
-    })
+    success(res, {
+      pending: Number(pendingRow.pending) || 0,
+      approved: Number(stat.approved) || 0,
+      rejected: Number(stat.rejected) || 0
+    }, 'success')
+  } catch (err) {
+    console.error('获取评论审核统计失败:', err)
+    error(res, '获取评论审核统计失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -1287,10 +1243,7 @@ router.put('/comments-audit/:id/approve', adminAuth, async (req, res) => {
 
     const [rows] = await pool.execute('SELECT id, post_id, status FROM comments WHERE id = ?', [String(commentId)])
     if (rows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '评论不存在'
-      })
+      return error(res, '评论不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
 
     const comment = rows[0]
@@ -1307,16 +1260,10 @@ router.put('/comments-audit/:id/approve', adminAuth, async (req, res) => {
       [adminId, String(commentId)]
     )
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '审核通过成功'
-    })
-  } catch (error) {
-    console.error('评论审核通过失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '审核通过失败'
-    })
+    success(res, null, '审核通过成功')
+  } catch (err) {
+    console.error('评论审核通过失败:', err)
+    error(res, '审核通过失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -1328,10 +1275,7 @@ router.put('/comments-audit/:id/reject', adminAuth, async (req, res) => {
 
     const [rows] = await pool.execute('SELECT id, post_id, status FROM comments WHERE id = ?', [String(commentId)])
     if (rows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '评论不存在'
-      })
+      return error(res, '评论不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
 
     const comment = rows[0]
@@ -1348,16 +1292,10 @@ router.put('/comments-audit/:id/reject', adminAuth, async (req, res) => {
       [adminId, String(commentId)]
     )
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '拒绝成功'
-    })
-  } catch (error) {
-    console.error('评论审核拒绝失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '拒绝失败'
-    })
+    success(res, null, '拒绝成功')
+  } catch (err) {
+    console.error('评论审核拒绝失败:', err)
+    error(res, '拒绝失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -1511,7 +1449,7 @@ const likesCrudConfig = {
       const [likes] = await pool.execute(dataQuery, [...params, String(limit), String(offset)])
 
       return {
-        data: likes,
+        list: likes,
         pagination: {
           page,
           limit,
@@ -1659,7 +1597,7 @@ const collectionsCrudConfig = {
       const [collections] = await pool.execute(dataQuery, [...params, String(limit), String(offset)])
 
       return {
-        data: collections,
+        list: collections,
         pagination: {
           page,
           limit,
@@ -1764,7 +1702,7 @@ const followsCrudConfig = {
         } else {
           // 如果找不到用户，返回空结果
           return {
-            data: [],
+            list: [],
             pagination: {
               page: parseInt(req.query.page) || 1,
               limit: parseInt(req.query.limit) || 20,
@@ -1785,7 +1723,7 @@ const followsCrudConfig = {
         } else {
           // 如果找不到用户，返回空结果
           return {
-            data: [],
+            list: [],
             pagination: {
               page: parseInt(req.query.page) || 1,
               limit: parseInt(req.query.limit) || 20,
@@ -1835,7 +1773,7 @@ const followsCrudConfig = {
       const [follows] = await pool.execute(dataQuery, [...params, String(limit), String(offset)])
 
       return {
-        data: follows,
+        list: follows,
         pagination: {
           page,
           limit,
@@ -1936,7 +1874,7 @@ const notificationsCrudConfig = {
       const [notifications] = await pool.execute(dataQuery, [...params, String(limit), String(offset)])
 
       return {
-        data: notifications,
+        list: notifications,
         pagination: {
           page,
           limit,
@@ -2052,7 +1990,7 @@ const sessionsCrudConfig = {
       const [sessions] = await pool.execute(dataQuery, [...params, String(limit), String(offset)])
 
       return {
-        data: sessions,
+        list: sessions,
         pagination: {
           page,
           limit,
@@ -2146,7 +2084,7 @@ const adminSessionsCrudConfig = {
       const [sessions] = await pool.execute(dataQuery, [...params, String(limit), String(offset)])
 
       return {
-        data: sessions,
+        list: sessions,
         pagination: {
           page,
           limit,
@@ -2386,7 +2324,7 @@ const usersCrudConfig = {
       }
 
       return {
-        data: users,
+        list: users,
         pagination: {
           page,
           limit,
@@ -2483,22 +2421,12 @@ router.get('/users/:id', adminAuth, async (req, res) => {
   try {
     const result = await usersCrudConfig.customQueries.getOne(req)
     if (!result) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '用户不存在'
-      })
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: result
-    })
-  } catch (error) {
-    console.error('获取用户详情失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '获取用户详情失败'
-    })
+    success(res, result, 'success')
+  } catch (err) {
+    console.error('获取用户详情失败:', err)
+    error(res, '获取用户详情失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 router.get('/users', adminAuth, createAdminListRoute(usersCrudConfig, { errorMessage: '获取用户列表失败' }))
@@ -2511,9 +2439,9 @@ async function updateUserActiveStatus(userId, active, operatorId) {
       [active ? 1 : 0, String(userId)]
     )
     console.log(`用户 ${userId} 的is_active状态已更新为 ${active ? 1 : 0}，操作人：${operatorId}`)
-  } catch (error) {
-    console.error('更新用户is_active状态失败:', error)
-    throw error
+  } catch (err) {
+    console.error('更新用户is_active状态失败:', err)
+    throw err
   }
 }
 
@@ -2543,9 +2471,9 @@ async function revokeExistingBans(userId, operatorId) {
     }
 
     return existingBan.length > 0
-  } catch (error) {
-    console.error('撤销现有封禁记录失败:', error)
-    throw error
+  } catch (err) {
+    console.error('撤销现有封禁记录失败:', err)
+    throw err
   }
 }
 
@@ -2561,10 +2489,7 @@ router.post('/users/:id/ban', adminAuth, async (req, res) => {
     // 检查用户是否存在
     const [userResult] = await pool.execute('SELECT id FROM users WHERE id = ?', [String(userId)])
     if (userResult.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '用户不存在'
-      })
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
 
     // 撤销现有封禁记录
@@ -2583,10 +2508,7 @@ router.post('/users/:id/ban', adminAuth, async (req, res) => {
     const validStatuses = [0, 1, 2, 3, 4]
     const statusNum = data.status !== undefined ? Number(data.status) : 0
     if (!validStatuses.includes(statusNum)) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({
-        code: RESPONSE_CODES.VALIDATION_ERROR,
-        message: '无效的状态值'
-      })
+      return error(res, '无效的状态值', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST)
     }
 
     // 设置状态值
@@ -2621,16 +2543,10 @@ router.post('/users/:id/ban', adminAuth, async (req, res) => {
     // 更新用户的is_active为0（限制登录）
     await updateUserActiveStatus(userId, false, adminId)
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '用户封禁成功'
-    })
-  } catch (error) {
-    console.error('封禁用户失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '封禁用户失败'
-    })
+    success(res, null, '用户封禁成功')
+  } catch (err) {
+    console.error('封禁用户失败:', err)
+    error(res, '封禁用户失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -2664,9 +2580,9 @@ async function unbanUser(userId, operatorId) {
     return {
       banCount: banResult.length
     }
-  } catch (error) {
-    console.error('解封用户失败:', error)
-    throw error
+  } catch (err) {
+    console.error('解封用户失败:', err)
+    throw err
   }
 }
 
@@ -2681,31 +2597,19 @@ router.post('/users/:id/unban', adminAuth, async (req, res) => {
     // 检查用户是否存在
     const [userResult] = await pool.execute('SELECT id FROM users WHERE id = ?', [String(userId)])
     if (userResult.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '用户不存在'
-      })
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
 
     // 执行解封操作
     await unbanUser(userId, adminId)
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '用户已成功解封'
-    })
-  } catch (error) {
-    if (error.message === '该用户没有活跃的封禁记录') {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({
-        code: RESPONSE_CODES.VALIDATION_ERROR,
-        message: error.message
-      })
+    success(res, null, '用户已成功解封')
+  } catch (err) {
+    if (err.message === '该用户没有活跃的封禁记录') {
+      return error(res, err.message, RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST)
     }
-    console.error('解封用户失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '解封用户失败'
-    })
+    console.error('解封用户失败:', err)
+    error(res, '解封用户失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -2844,18 +2748,10 @@ router.get('/monitor/activities', adminAuth, async (req, res) => {
     // 按时间降序排序
     activities.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '获取动态成功',
-      data: activities
-    })
-  } catch (error) {
-    console.error('获取监控动态失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '获取动态失败',
-      error: error.message
-    })
+    success(res, activities, '获取动态成功')
+  } catch (err) {
+    console.error('获取监控动态失败:', err)
+    error(res, '获取动态失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -2959,11 +2855,16 @@ const verificationAuditCrudConfig = {
         pool.query(countQuery, queryParams.slice(0, -2))
       ])
 
+      const totalNum = parseInt(countResult[0][0].total) || 0
+      const limitNum = parseInt(limit)
       return {
-        data: dataResult[0],
-        total: parseInt(countResult[0][0].total),
-        page: parseInt(page),
-        limit: parseInt(limit)
+        list: dataResult[0],
+        pagination: {
+          page: parseInt(page),
+          limit: limitNum,
+          total: totalNum,
+          pages: Math.ceil(totalNum / limitNum)
+        }
       }
     },
 
@@ -3010,19 +2911,12 @@ router.delete('/verification-audit', adminAuth, verificationAuditHandlers.delete
 router.get('/verification-audit/stats', adminAuth, async (req, res) => {
   try {
     const [[pendingRow]] = await pool.execute('SELECT COUNT(*) AS pending FROM user_verification WHERE status = 0')
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        pending: Number(pendingRow.pending) || 0
-      }
-    })
-  } catch (error) {
-    console.error('获取认证审核统计失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '获取认证审核统计失败'
-    })
+    success(res, {
+      pending: Number(pendingRow.pending) || 0
+    }, 'success')
+  } catch (err) {
+    console.error('获取认证审核统计失败:', err)
+    error(res, '获取认证审核统计失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -3030,30 +2924,18 @@ router.get('/verification-audit/:id', adminAuth, async (req, res) => {
   try {
     const result = await verificationAuditCrudConfig.customQueries.getOne(req)
     if (!result) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '认证记录不存在'
-      })
+      return error(res, '认证记录不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '获取认证记录成功',
-      data: result
-    })
-  } catch (error) {
-    console.error('获取认证记录失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '获取认证记录失败',
-      error: error.message
-    })
+    success(res, result, '获取认证记录成功')
+  } catch (err) {
+    console.error('获取认证记录失败:', err)
+    error(res, '获取认证记录失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
 router.get('/verification-audit', adminAuth, createAdminListRoute(verificationAuditCrudConfig, {
   successMessage: '获取认证列表成功',
-  errorMessage: '获取认证列表失败',
-  includeError: true
+  errorMessage: '获取认证列表失败'
 }))
 
 // 审核通过
@@ -3066,10 +2948,7 @@ router.put('/verification-audit/:id/approve', adminAuth, async (req, res) => {
     // 获取认证记录信息
     const [verificationResult] = await pool.query('SELECT user_id, type FROM user_verification WHERE id = ?', [id])
     if (verificationResult.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '认证记录不存在'
-      })
+      return error(res, '认证记录不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
 
     const { user_id, type } = verificationResult[0]
@@ -3092,23 +2971,16 @@ router.put('/verification-audit/:id/approve', adminAuth, async (req, res) => {
 
       await connection.commit()
 
-      res.json({
-        code: RESPONSE_CODES.SUCCESS,
-        message: '审核通过成功'
-      })
-    } catch (error) {
+      success(res, null, '审核通过成功')
+    } catch (err) {
       await connection.rollback()
-      throw error
+      throw err
     } finally {
       connection.release()
     }
-  } catch (error) {
-    console.error('审核通过失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '审核通过失败',
-      error: error.message
-    })
+  } catch (err) {
+    console.error('审核通过失败:', err)
+    error(res, '审核通过失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -3122,10 +2994,7 @@ router.put('/verification-audit/:id/reject', adminAuth, async (req, res) => {
     // 获取认证记录信息
     const [verificationResult] = await pool.query('SELECT user_id, type FROM user_verification WHERE id = ?', [id])
     if (verificationResult.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '认证记录不存在'
-      })
+      return error(res, '认证记录不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
 
     const { user_id, type } = verificationResult[0]
@@ -3148,23 +3017,16 @@ router.put('/verification-audit/:id/reject', adminAuth, async (req, res) => {
 
       await connection.commit()
 
-      res.json({
-        code: RESPONSE_CODES.SUCCESS,
-        message: '拒绝申请成功'
-      })
-    } catch (error) {
+      success(res, null, '拒绝申请成功')
+    } catch (err) {
       await connection.rollback()
-      throw error
+      throw err
     } finally {
       connection.release()
     }
-  } catch (error) {
-    console.error('拒绝申请失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '拒绝申请失败',
-      error: error.message
-    })
+  } catch (err) {
+    console.error('拒绝申请失败:', err)
+    error(res, '拒绝申请失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -3407,12 +3269,12 @@ const categoriesCrudConfig = {
       `, queryParams); // 只传递WHERE条件的参数
 
       return {
-        data: categories,
+        list: categories,
         pagination: {
           page: parseInt(page),
           limit: parseInt(limit),
           total: countResult[0].total,
-          totalPages: Math.ceil(countResult[0].total / parseInt(limit))
+          pages: Math.ceil(countResult[0].total / parseInt(limit))
         }
       }
     }
@@ -3429,8 +3291,7 @@ router.delete('/categories', adminAuth, categoriesHandlers.deleteMany)
 router.get('/categories/:id', adminAuth, categoriesHandlers.getOne)
 router.get('/categories', adminAuth, createAdminListRoute(categoriesCrudConfig, {
   successMessage: '获取成功',
-  errorMessage: '获取分类列表失败',
-  spreadData: true
+  errorMessage: '获取分类列表失败'
 }))
 
 // ===== 举报工单管理 =====
@@ -3515,25 +3376,18 @@ router.get('/reports', adminAuth, async (req, res) => {
       params
     )
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        data: rows,
-        pagination: {
-          page: pageNum,
-          limit: limitNum,
-          total: countRows[0].total,
-          totalPages: Math.ceil(countRows[0].total / limitNum)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        total: countRows[0].total,
+        pages: Math.ceil(countRows[0].total / limitNum)
       }
-    })
-  } catch (error) {
-    console.error('获取举报工单列表失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '获取举报工单列表失败'
-    })
+    }, 'success')
+  } catch (err) {
+    console.error('获取举报工单列表失败:', err)
+    error(res, '获取举报工单列表失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -3547,21 +3401,14 @@ router.get('/reports/stats', adminAuth, async (req, res) => {
         SUM(status = 2) AS clean
        FROM reports`
     )
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        pending: Number(row.pending) || 0,
-        violated: Number(row.violated) || 0,
-        clean: Number(row.clean) || 0
-      }
-    })
-  } catch (error) {
-    console.error('获取举报工单统计失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '获取举报工单统计失败'
-    })
+    success(res, {
+      pending: Number(row.pending) || 0,
+      violated: Number(row.violated) || 0,
+      clean: Number(row.clean) || 0
+    }, 'success')
+  } catch (err) {
+    console.error('获取举报工单统计失败:', err)
+    error(res, '获取举报工单统计失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -3583,10 +3430,7 @@ router.get('/reports/:id', adminAuth, async (req, res) => {
     )
 
     if (!reportRows.length) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '举报工单不存在'
-      })
+      return error(res, '举报工单不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
 
     const report = reportRows[0]
@@ -3624,17 +3468,10 @@ router.get('/reports/:id', adminAuth, async (req, res) => {
       if (commentRows.length) target = commentRows[0]
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: { report, target }
-    })
-  } catch (error) {
-    console.error('获取举报详情失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '获取举报详情失败'
-    })
+    success(res, { report, target }, 'success')
+  } catch (err) {
+    console.error('获取举报详情失败:', err)
+    error(res, '获取举报详情失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -3645,10 +3482,7 @@ router.put('/reports/:id/process', adminAuth, async (req, res) => {
     const { verdict, note } = req.body
 
     if (!['violation', 'clean'].includes(verdict)) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({
-        code: RESPONSE_CODES.VALIDATION_ERROR,
-        message: '无效的处理结果'
-      })
+      return error(res, '无效的处理结果', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST)
     }
     const cleanNote = String(note || '').trim().slice(0, 255) || null
 
@@ -3657,10 +3491,7 @@ router.put('/reports/:id/process', adminAuth, async (req, res) => {
       [String(reportId)]
     )
     if (targetRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '工单不存在或已被处理'
-      })
+      return error(res, '工单不存在或已被处理', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
     const report = targetRows[0]
 
@@ -3707,22 +3538,16 @@ router.put('/reports/:id/process', adminAuth, async (req, res) => {
       )
 
       await connection.commit()
-      res.json({
-        code: RESPONSE_CODES.SUCCESS,
-        message: verdict === 'violation' ? '已确认违规，内容已转入待审核' : '已确认不违规'
-      })
-    } catch (error) {
+      success(res, null, verdict === 'violation' ? '已确认违规，内容已转入待审核' : '已确认不违规')
+    } catch (err) {
       await connection.rollback()
-      throw error
+      throw err
     } finally {
       connection.release()
     }
-  } catch (error) {
-    console.error('处理举报工单失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '处理举报工单失败'
-    })
+  } catch (err) {
+    console.error('处理举报工单失败:', err)
+    error(res, '处理举报工单失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -3730,19 +3555,12 @@ router.put('/reports/:id/process', adminAuth, async (req, res) => {
 router.get('/ai/settings', adminAuth, async (req, res) => {
   try {
     const data = await getAiSettings()
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data
-    })
-  } catch (error) {
-    console.error('读取 AI 配置失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: error.code === 'ER_NO_SUCH_TABLE'
-        ? 'system_settings 表不存在，请先执行数据库迁移'
-        : '读取 AI 配置失败'
-    })
+    success(res, data, 'success')
+  } catch (err) {
+    console.error('读取 AI 配置失败:', err)
+    error(res, err.code === 'ER_NO_SUCH_TABLE'
+      ? 'system_settings 表不存在，请先执行数据库迁移'
+      : '读取 AI 配置失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 
@@ -3754,10 +3572,7 @@ router.post('/ai/audit', adminAuth, async (req, res) => {
     const reportId = req.body?.report_id ? parseInt(req.body.report_id) : null
 
     if (![1, 2].includes(targetType) || !targetId) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({
-        code: RESPONSE_CODES.VALIDATION_ERROR,
-        message: '无效的审核目标'
-      })
+      return error(res, '无效的审核目标', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST)
     }
 
     if (reportId) {
@@ -3766,10 +3581,7 @@ router.post('/ai/audit', adminAuth, async (req, res) => {
         [String(reportId), targetType, String(targetId)]
       )
       if (!rows.length) {
-        return res.status(HTTP_STATUS.BAD_REQUEST).json({
-          code: RESPONSE_CODES.VALIDATION_ERROR,
-          message: '举报工单与目标不匹配'
-        })
+        return error(res, '举报工单与目标不匹配', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST)
       }
     }
 
@@ -3780,17 +3592,10 @@ router.post('/ai/audit', adminAuth, async (req, res) => {
       source: 'manual'
     })
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'AI 评估完成',
-      data: result
-    })
-  } catch (error) {
-    console.error('AI 审核评估失败:', error)
-    res.status(HTTP_STATUS.BAD_REQUEST).json({
-      code: RESPONSE_CODES.ERROR,
-      message: error.message || 'AI 审核评估失败'
-    })
+    success(res, result, 'AI 评估完成')
+  } catch (err) {
+    console.error('AI 审核评估失败:', err)
+    error(res, err.message || 'AI 审核评估失败', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST)
   }
 })
 
@@ -3798,24 +3603,14 @@ router.put('/ai/settings', adminAuth, async (req, res) => {
   try {
     const result = await updateAiSettings(req.body, req.user?.adminId || req.user?.id || null)
     if (!result.ok) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({
-        code: RESPONSE_CODES.ERROR,
-        message: result.message
-      })
+      return error(res, result.message, RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST)
     }
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'AI 配置已保存',
-      data: result.settings
-    })
-  } catch (error) {
-    console.error('保存 AI 配置失败:', error)
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: error.code === 'ER_NO_SUCH_TABLE'
-        ? 'system_settings 表不存在，请先执行数据库迁移'
-        : '保存 AI 配置失败'
-    })
+    success(res, result.settings, 'AI 配置已保存')
+  } catch (err) {
+    console.error('保存 AI 配置失败:', err)
+    error(res, err.code === 'ER_NO_SUCH_TABLE'
+      ? 'system_settings 表不存在，请先执行数据库迁移'
+      : '保存 AI 配置失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR)
   }
 })
 

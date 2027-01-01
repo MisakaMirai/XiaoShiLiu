@@ -57,7 +57,7 @@ test('requireFeature 在功能关闭时返回 403 与默认提示', () => {
 
   assert.equal(nextCount, 0)
   assert.equal(res.statusCode, 403)
-  assert.deepEqual(res.body, { code: 403, message: '该功能在当前部署中未启用' })
+  assert.deepEqual(res.body, { code: 403, message: '该功能在当前部署中未启用', data: null })
 })
 
 test('requireFeature 支持自定义提示文案，未配置的功能默认关闭', () => {

@@ -12,9 +12,9 @@ async function getTableCount(table, whereClause = '', params = []) {
     const query = `SELECT COUNT(*) as count FROM ${table} ${whereClause}`;
     const [result] = await pool.execute(query, params);
     return result[0].count;
-  } catch (error) {
-    console.error(`获取${table}表记录数失败:`, error);
-    throw error;
+  } catch (err) {
+    console.error(`获取${table}表记录数失败:`, err);
+    throw err;
   }
 }
 
@@ -34,9 +34,9 @@ async function getMultipleTableStats(tables) {
     }
     
     return results;
-  } catch (error) {
-    console.error('获取多表统计信息失败:', error);
-    throw error;
+  } catch (err) {
+    console.error('获取多表统计信息失败:', err);
+    throw err;
   }
 }
 
@@ -50,7 +50,7 @@ async function getMultipleTableStats(tables) {
  * @param {string} options.orderBy - 排序条件
  * @param {number} options.page - 页码
  * @param {number} options.limit - 每页数量
- * @returns {Promise<Object>} 包含total和data的对象
+ * @returns {Promise<Object>} {list: Array, pagination: {page, limit, total, pages}}
  */
 async function getPaginatedData(table, options = {}) {
   const {
@@ -74,15 +74,17 @@ async function getPaginatedData(table, options = {}) {
     const [data] = await pool.execute(dataQuery, dataParams);
     
     return {
-      total,
-      data,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit)
+      list: data,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
+      }
     };
-  } catch (error) {
-    console.error('获取分页数据失败:', error);
-    throw error;
+  } catch (err) {
+    console.error('获取分页数据失败:', err);
+    throw err;
   }
 }
 

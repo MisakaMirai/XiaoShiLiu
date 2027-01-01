@@ -3,6 +3,7 @@ const router = express.Router();
 const { HTTP_STATUS, RESPONSE_CODES, ERROR_MESSAGES } = require('../constants');
 const { pool } = require('../config/config');
 const { authenticateToken } = require('../middleware/auth');
+const { success, error } = require('../utils/responseHelper')
 
 // 获取评论通知
 router.get('/comments', authenticateToken, async (req, res) => {
@@ -59,22 +60,18 @@ router.get('/comments', authenticateToken, async (req, res) => {
     );
     const total = countResult[0].total;
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        notifications: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取评论通知失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取评论通知失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -127,22 +124,18 @@ router.get('/likes', authenticateToken, async (req, res) => {
     );
     const total = countResult[0].total;
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        notifications: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取点赞通知失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取点赞通知失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -178,22 +171,18 @@ router.get('/follows', authenticateToken, async (req, res) => {
     );
     const total = countResult[0].total;
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        notifications: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取关注通知失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取关注通知失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -236,22 +225,18 @@ router.get('/collections', authenticateToken, async (req, res) => {
     );
     const total = countResult[0].total;
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        notifications: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取收藏通知失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取收藏通知失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -307,23 +292,19 @@ router.get('/', authenticateToken, async (req, res) => {
     );
     const unread = unreadResult[0].unread;
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        notifications: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        },
-        unread
-      }
-    });
-  } catch (error) {
-    console.error('获取通知列表失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
+      },
+      unread
+    }, 'success');
+  } catch (err) {
+    console.error('获取通知列表失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -340,7 +321,7 @@ router.put('/:id/read', authenticateToken, async (req, res) => {
     );
 
     if (notificationRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '通知不存在' });
+      return error(res, '通知不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     // 标记为已读
@@ -349,10 +330,10 @@ router.put('/:id/read', authenticateToken, async (req, res) => {
       [notificationId.toString()]
     );
 
-    res.json({ code: RESPONSE_CODES.SUCCESS, message: '标记成功' });
-  } catch (error) {
-    console.error('标记通知已读失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, null, '标记成功');
+  } catch (err) {
+    console.error('标记通知已读失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -368,10 +349,10 @@ router.put('/read-all', authenticateToken, async (req, res) => {
     );
 
 
-    res.json({ code: RESPONSE_CODES.SUCCESS, message: '全部标记成功' });
-  } catch (error) {
-    console.error('标记所有通知已读失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, null, '全部标记成功');
+  } catch (err) {
+    console.error('标记所有通知已读失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -388,13 +369,13 @@ router.delete('/:id', authenticateToken, async (req, res) => {
     );
 
     if (result.affectedRows === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '通知不存在' });
+      return error(res, '通知不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
-    res.json({ code: RESPONSE_CODES.SUCCESS, message: '删除成功' });
-  } catch (error) {
-    console.error('删除通知失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, null, '删除成功');
+  } catch (err) {
+    console.error('删除通知失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -417,20 +398,16 @@ router.get('/unread-count-by-type', authenticateToken, async (req, res) => {
     );
 
     const counts = result[0];
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        comments: parseInt(counts.comments || 0),
-        likes: parseInt(counts.likes || 0),
-        collections: parseInt(counts.collections || 0),
-        follows: parseInt(counts.follows || 0),
-        total: parseInt(counts.total || 0)
-      }
-    });
-  } catch (error) {
-    console.error('获取按类型分组的未读通知数量失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, {
+      comments: parseInt(counts.comments || 0),
+      likes: parseInt(counts.likes || 0),
+      collections: parseInt(counts.collections || 0),
+      follows: parseInt(counts.follows || 0),
+      total: parseInt(counts.total || 0)
+    }, 'success');
+  } catch (err) {
+    console.error('获取按类型分组的未读通知数量失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -444,14 +421,10 @@ router.get('/unread-count', authenticateToken, async (req, res) => {
       [userId.toString()]
     );
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: { count: result[0].count }
-    });
-  } catch (error) {
-    console.error('获取未读通知数量失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, { count: result[0].count }, 'success');
+  } catch (err) {
+    console.error('获取未读通知数量失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 

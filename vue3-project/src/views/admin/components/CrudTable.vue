@@ -525,12 +525,12 @@ const loadData = async (targetPage = null, useCache = true) => {
 
     if (result.success === true) {
       const responseData = {
-        data: result.data?.data || result.data,
+        data: result.data?.list || result.data,
         pagination: result.data?.pagination || {
           page: result.data?.page || pageToLoad,
           limit: result.data?.limit || pagination.limit,
           total: result.data?.total || 0,
-          pages: result.data?.totalPages || Math.ceil((result.data?.total || 0) / (result.data?.limit || pagination.limit))
+          pages: result.data?.pages || Math.ceil((result.data?.total || 0) / (result.data?.limit || pagination.limit))
         }
       }
 

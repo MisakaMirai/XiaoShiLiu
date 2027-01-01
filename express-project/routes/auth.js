@@ -10,6 +10,7 @@ const svgCaptcha = require('svg-captcha');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const { success, error } = require('../utils/responseHelper')
 
 function isValidEmail(email) {
   if (typeof email !== 'string') return false;
@@ -88,21 +89,14 @@ function clearLoginLock(key) {
 }
 
 function lockedResponse(res) {
-  return res.status(HTTP_STATUS.TOO_MANY_REQUESTS).json({
-    code: RESPONSE_CODES.TOO_MANY_REQUESTS,
-    message: '登录失败次数过多，请15分钟后再试'
-  });
+  return error(res, '登录失败次数过多，请15分钟后再试', RESPONSE_CODES.TOO_MANY_REQUESTS, HTTP_STATUS.TOO_MANY_REQUESTS);
 }
 
 // 获取邮件功能配置状态
 router.get('/email-config', (req, res) => {
-  res.json({
-    code: RESPONSE_CODES.SUCCESS,
-    data: {
-      emailEnabled: emailConfig.enabled
-    },
-    message: 'success'
-  });
+  success(res, {
+    emailEnabled: emailConfig.enabled
+  }, 'success');
 });
 
 // 生成验证码
@@ -149,17 +143,13 @@ router.get('/captcha', (req, res) => {
       }
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      data: {
-        captchaId,
-        captchaSvg: captcha.data
-      },
-      message: '验证码生成成功'
-    });
-  } catch (error) {
-    console.error('生成验证码失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, {
+      captchaId,
+      captchaSvg: captcha.data
+    }, '验证码生成成功');
+  } catch (err) {
+    console.error('生成验证码失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -168,7 +158,7 @@ router.get('/check-user-id', async (req, res) => {
   try {
     const { user_id } = req.query; // 前端传过来的小石榴号
     if (!user_id) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '请输入小石榴号' });
+      return error(res, '请输入小石榴号', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
     // 查数据库是否已有该ID
     const [existingUser] = await pool.execute(
@@ -176,14 +166,10 @@ router.get('/check-user-id', async (req, res) => {
       [user_id.toString()]
     );
     // 存在返回false，不存在返回true（供前端判断是否可继续）
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      data: { isUnique: existingUser.length === 0 },
-      message: existingUser.length > 0 ? '小石榴号已存在' : '小石榴号可用'
-    });
-  } catch (error) {
-    console.error('检查用户ID失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, { isUnique: existingUser.length === 0 }, existingUser.length > 0 ? '小石榴号已存在' : '小石榴号可用');
+  } catch (err) {
+    console.error('检查用户ID失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -192,18 +178,18 @@ router.post('/send-email-code', async (req, res) => {
   try {
     // 检查邮件功能是否启用
     if (!emailConfig.enabled) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮件功能未启用' });
+      return error(res, '邮件功能未启用', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     const { email } = req.body;
 
     if (!email) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '请输入邮箱地址' });
+      return error(res, '请输入邮箱地址', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 验证邮箱格式
     if (!isValidEmail(email)) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮箱格式不正确' });
+      return error(res, '邮箱格式不正确', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 检查邮箱是否已被注册
@@ -213,7 +199,7 @@ router.post('/send-email-code', async (req, res) => {
     );
 
     if (existingUser.length > 0) {
-      return res.status(HTTP_STATUS.CONFLICT).json({ code: RESPONSE_CODES.CONFLICT, message: '该邮箱已被注册' });
+      return error(res, '该邮箱已被注册', RESPONSE_CODES.CONFLICT, HTTP_STATUS.CONFLICT);
     }
 
     // 生成6位随机验证码
@@ -236,14 +222,11 @@ router.post('/send-email-code', async (req, res) => {
       }
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '验证码发送成功，请查收邮箱'
-    });
+    success(res, null, '验证码发送成功，请查收邮箱');
 
-  } catch (error) {
-    console.error('发送邮箱验证码失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: '验证码发送失败，请稍后重试' });
+  } catch (err) {
+    console.error('发送邮箱验证码失败:', err);
+    error(res, '验证码发送失败，请稍后重试', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -252,19 +235,19 @@ router.post('/bind-email', authenticateToken, async (req, res) => {
   try {
     // 检查邮件功能是否启用
     if (!emailConfig.enabled) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮件功能未启用' });
+      return error(res, '邮件功能未启用', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     const { email, emailCode } = req.body;
     const userId = req.user.id;
 
     if (!email || !emailCode) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '请输入邮箱和验证码' });
+      return error(res, '请输入邮箱和验证码', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 验证邮箱格式
     if (!isValidEmail(email)) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮箱格式不正确' });
+      return error(res, '邮箱格式不正确', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 检查邮箱是否已被其他用户使用
@@ -274,22 +257,22 @@ router.post('/bind-email', authenticateToken, async (req, res) => {
     );
 
     if (existingUser.length > 0) {
-      return res.status(HTTP_STATUS.CONFLICT).json({ code: RESPONSE_CODES.CONFLICT, message: '该邮箱已被其他用户绑定' });
+      return error(res, '该邮箱已被其他用户绑定', RESPONSE_CODES.CONFLICT, HTTP_STATUS.CONFLICT);
     }
 
     // 验证邮箱验证码
     const storedEmailCode = emailCodeStore.get(email);
     if (!storedEmailCode) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮箱验证码已过期或不存在' });
+      return error(res, '邮箱验证码已过期或不存在', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     if (Date.now() > storedEmailCode.expires) {
       emailCodeStore.delete(email);
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮箱验证码已过期' });
+      return error(res, '邮箱验证码已过期', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     if (emailCode !== storedEmailCode.code) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮箱验证码错误' });
+      return error(res, '邮箱验证码错误', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 验证码验证成功，删除已使用的验证码
@@ -303,15 +286,11 @@ router.post('/bind-email', authenticateToken, async (req, res) => {
 
     console.log(`用户绑定邮箱成功 - 用户ID: ${userId}, 邮箱: ${email}`);
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '邮箱绑定成功',
-      data: { email }
-    });
+    success(res, { email }, '邮箱绑定成功');
 
-  } catch (error) {
-    console.error('绑定邮箱失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: '绑定邮箱失败，请稍后重试' });
+  } catch (err) {
+    console.error('绑定邮箱失败:', err);
+    error(res, '绑定邮箱失败，请稍后重试', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -320,18 +299,18 @@ router.post('/send-reset-code', async (req, res) => {
   try {
     // 检查邮件功能是否启用
     if (!emailConfig.enabled) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮件功能未启用' });
+      return error(res, '邮件功能未启用', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     const { email } = req.body;
 
     if (!email) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '请输入邮箱地址' });
+      return error(res, '请输入邮箱地址', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 验证邮箱格式
     if (!isValidEmail(email)) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮箱格式不正确' });
+      return error(res, '邮箱格式不正确', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 检查邮箱是否已注册
@@ -341,7 +320,7 @@ router.post('/send-reset-code', async (req, res) => {
     );
 
     if (existingUser.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '该邮箱未绑定任何账号' });
+      return error(res, '该邮箱未绑定任何账号', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     // 生成6位随机验证码
@@ -365,17 +344,13 @@ router.post('/send-reset-code', async (req, res) => {
       }
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '验证码发送成功，请查收邮箱',
-      data: {
-        user_id: existingUser[0].user_id
-      }
-    });
+    success(res, {
+      user_id: existingUser[0].user_id
+    }, '验证码发送成功，请查收邮箱');
 
-  } catch (error) {
-    console.error('发送找回密码验证码失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: '验证码发送失败，请稍后重试' });
+  } catch (err) {
+    console.error('发送找回密码验证码失败:', err);
+    error(res, '验证码发送失败，请稍后重试', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -384,38 +359,35 @@ router.post('/verify-reset-code', async (req, res) => {
   try {
     // 检查邮件功能是否启用
     if (!emailConfig.enabled) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮件功能未启用' });
+      return error(res, '邮件功能未启用', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     const { email, emailCode } = req.body;
 
     if (!email || !emailCode) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '缺少必要参数' });
+      return error(res, '缺少必要参数', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 验证邮箱验证码
     const storedData = emailCodeStore.get(`reset_${email}`);
     if (!storedData) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '验证码已过期，请重新获取' });
+      return error(res, '验证码已过期，请重新获取', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     if (Date.now() > storedData.expires) {
       emailCodeStore.delete(`reset_${email}`);
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '验证码已过期，请重新获取' });
+      return error(res, '验证码已过期，请重新获取', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     if (storedData.code !== emailCode) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '验证码错误' });
+      return error(res, '验证码错误', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '验证码验证成功'
-    });
+    success(res, null, '验证码验证成功');
 
-  } catch (error) {
-    console.error('验证找回密码验证码失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: '验证失败，请稍后重试' });
+  } catch (err) {
+    console.error('验证找回密码验证码失败:', err);
+    error(res, '验证失败，请稍后重试', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -424,33 +396,33 @@ router.post('/reset-password', async (req, res) => {
   try {
     // 检查邮件功能是否启用
     if (!emailConfig.enabled) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮件功能未启用' });
+      return error(res, '邮件功能未启用', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     const { email, emailCode, newPassword } = req.body;
 
     if (!email || !emailCode || !newPassword) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '缺少必要参数' });
+      return error(res, '缺少必要参数', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 验证密码长度
     if (newPassword.length < 6 || newPassword.length > 20) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '密码长度必须在6-20位之间' });
+      return error(res, '密码长度必须在6-20位之间', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 验证邮箱验证码
     const storedData = emailCodeStore.get(`reset_${email}`);
     if (!storedData) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '验证码已过期，请重新获取' });
+      return error(res, '验证码已过期，请重新获取', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     if (Date.now() > storedData.expires) {
       emailCodeStore.delete(`reset_${email}`);
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '验证码已过期，请重新获取' });
+      return error(res, '验证码已过期，请重新获取', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     if (storedData.code !== emailCode) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '验证码错误' });
+      return error(res, '验证码错误', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 先吊销该账号的全部会话，再更新密码：重置密码属于高风险操作，旧令牌必须立即失效
@@ -470,14 +442,11 @@ router.post('/reset-password', async (req, res) => {
 
     console.log(`用户重置密码成功 - 邮箱: ${email}`);
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '密码重置成功，请使用新密码登录'
-    });
+    success(res, null, '密码重置成功，请使用新密码登录');
 
-  } catch (error) {
-    console.error('重置密码失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: '重置密码失败，请稍后重试' });
+  } catch (err) {
+    console.error('重置密码失败:', err);
+    error(res, '重置密码失败，请稍后重试', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -486,7 +455,7 @@ router.delete('/unbind-email', authenticateToken, async (req, res) => {
   try {
     // 检查邮件功能是否启用
     if (!emailConfig.enabled) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮件功能未启用' });
+      return error(res, '邮件功能未启用', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     const userId = req.user.id;
@@ -498,12 +467,12 @@ router.delete('/unbind-email', authenticateToken, async (req, res) => {
     );
 
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     const currentEmail = userRows[0].email;
     if (!currentEmail || currentEmail.trim() === '') {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '您尚未绑定邮箱' });
+      return error(res, '您尚未绑定邮箱', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 解除邮箱绑定（将email设为空字符串）
@@ -514,14 +483,11 @@ router.delete('/unbind-email', authenticateToken, async (req, res) => {
 
     console.log(`用户解除邮箱绑定成功 - 用户ID: ${userId}, 原邮箱: ${currentEmail}`);
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '邮箱解绑成功'
-    });
+    success(res, null, '邮箱解绑成功');
 
-  } catch (error) {
-    console.error('解除邮箱绑定失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: '解除邮箱绑定失败，请稍后重试' });
+  } catch (err) {
+    console.error('解除邮箱绑定失败:', err);
+    error(res, '解除邮箱绑定失败，请稍后重试', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -536,12 +502,12 @@ router.post('/register', async (req, res) => {
     if (isEmailEnabled) {
       // 邮件功能启用时，邮箱和邮箱验证码必填
       if (!user_id || !nickname || !password || !captchaId || !captchaText || !email || !emailCode) {
-        return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '缺少必要参数' });
+        return error(res, '缺少必要参数', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
       }
     } else {
       // 邮件功能未启用时，邮箱和邮箱验证码可选
       if (!user_id || !nickname || !password || !captchaId || !captchaText) {
-        return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '缺少必要参数' });
+        return error(res, '缺少必要参数', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
       }
     }
 
@@ -551,22 +517,22 @@ router.post('/register', async (req, res) => {
       [user_id.toString()]
     );
     if (existingUser.length > 0) {
-      return res.status(HTTP_STATUS.CONFLICT).json({ code: RESPONSE_CODES.CONFLICT, message: '用户ID已存在' });
+      return error(res, '用户ID已存在', RESPONSE_CODES.CONFLICT, HTTP_STATUS.CONFLICT);
     }
 
     // 验证验证码
     const storedCaptcha = captchaStore.get(captchaId);
     if (!storedCaptcha) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '验证码已过期或不存在' });
+      return error(res, '验证码已过期或不存在', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     if (Date.now() > storedCaptcha.expires) {
       captchaStore.delete(captchaId);
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '验证码已过期' });
+      return error(res, '验证码已过期', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     if (captchaText !== storedCaptcha.text) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '验证码错误' });
+      return error(res, '验证码错误', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 验证码验证成功，删除已使用的验证码
@@ -576,22 +542,22 @@ router.post('/register', async (req, res) => {
     if (isEmailEnabled) {
       // 验证邮箱格式
       if (!isValidEmail(email)) {
-        return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮箱格式不正确' });
+        return error(res, '邮箱格式不正确', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
       }
 
       // 验证邮箱验证码
       const storedEmailCode = emailCodeStore.get(email);
       if (!storedEmailCode) {
-        return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮箱验证码已过期或不存在' });
+        return error(res, '邮箱验证码已过期或不存在', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
       }
 
       if (Date.now() > storedEmailCode.expires) {
         emailCodeStore.delete(email);
-        return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮箱验证码已过期' });
+        return error(res, '邮箱验证码已过期', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
       }
 
       if (emailCode !== storedEmailCode.code) {
-        return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '邮箱验证码错误' });
+        return error(res, '邮箱验证码错误', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
       }
 
       // 邮箱验证码验证成功，删除已使用的验证码
@@ -599,19 +565,19 @@ router.post('/register', async (req, res) => {
     }
 
     if (user_id.length < 3 || user_id.length > 15) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '小石榴号长度必须在3-15位之间' });
+      return error(res, '小石榴号长度必须在3-15位之间', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     if (!/^[a-zA-Z0-9_]+$/.test(user_id)) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '小石榴号只能包含字母、数字和下划线' });
+      return error(res, '小石榴号只能包含字母、数字和下划线', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     if (nickname.length > 10) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '昵称长度必须少于10位' });
+      return error(res, '昵称长度必须少于10位', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     if (password.length < 6 || password.length > 20) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '密码长度必须在6-20位之间' });
+      return error(res, '密码长度必须在6-20位之间', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 获取用户IP属地
@@ -619,7 +585,7 @@ router.post('/register', async (req, res) => {
     let ipLocation;
     try {
       ipLocation = await getIPLocation(userIP);
-    } catch (error) {
+    } catch (err) {
       ipLocation = '未知';
     }
     // 获取用户User-Agent
@@ -655,21 +621,17 @@ router.post('/register', async (req, res) => {
 
     console.log(`用户注册成功 - 用户ID: ${userId}, 小石榴号: ${userRows[0].user_id}`);
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '注册成功',
-      data: {
-        user: userRows[0],
-        tokens: {
-          access_token: accessToken,
-          refresh_token: refreshToken,
-          expires_in: getTokenTtlSeconds(accessToken)
-        }
+    success(res, {
+      user: userRows[0],
+      tokens: {
+        access_token: accessToken,
+        refresh_token: refreshToken,
+        expires_in: getTokenTtlSeconds(accessToken)
       }
-    });
-  } catch (error) {
-    console.error('用户注册失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, '注册成功');
+  } catch (err) {
+    console.error('用户注册失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -678,7 +640,7 @@ router.post('/login', async (req, res) => {
   try {
     const { user_id, password } = req.body;
     if (!user_id || !password) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '缺少必要参数' });
+      return error(res, '缺少必要参数', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 锁定检查（账号+IP 维度，防暴力破解）
@@ -699,13 +661,13 @@ router.post('/login', async (req, res) => {
 
     if (userRows.length === 0) {
       recordLoginFail(loginLockKey);
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     const user = userRows[0];
 
     if (!user.is_active) {
-      return res.status(HTTP_STATUS.FORBIDDEN).json({ code: RESPONSE_CODES.FORBIDDEN, message: '账户已被禁用' });
+      return error(res, '账户已被禁用', RESPONSE_CODES.FORBIDDEN, HTTP_STATUS.FORBIDDEN);
     }
 
     // 验证密码（哈希比较）
@@ -716,7 +678,7 @@ router.post('/login', async (req, res) => {
 
     if (passwordCheck.length === 0) {
       recordLoginFail(loginLockKey);
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '密码错误' });
+      return error(res, '密码错误', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 登录成功，清除失败记录
@@ -763,21 +725,17 @@ router.post('/login', async (req, res) => {
 
     console.log(`用户登录成功 - 用户ID: ${user.id}, 小石榴号: ${user.user_id}`);
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '登录成功',
-      data: {
-        user,
-        tokens: {
-          access_token: accessToken,
-          refresh_token: refreshToken,
-          expires_in: getTokenTtlSeconds(accessToken)
-        }
+    success(res, {
+      user,
+      tokens: {
+        access_token: accessToken,
+        refresh_token: refreshToken,
+        expires_in: getTokenTtlSeconds(accessToken)
       }
-    });
-  } catch (error) {
-    console.error('用户登录失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, '登录成功');
+  } catch (err) {
+    console.error('用户登录失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -787,7 +745,7 @@ router.post('/refresh', async (req, res) => {
     const { refresh_token } = req.body;
 
     if (!refresh_token) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '缺少刷新令牌' });
+      return error(res, '缺少刷新令牌', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 验证刷新令牌
@@ -800,7 +758,7 @@ router.post('/refresh', async (req, res) => {
     );
 
     if (sessionRows.length === 0) {
-      return res.status(HTTP_STATUS.UNAUTHORIZED).json({ code: RESPONSE_CODES.UNAUTHORIZED, message: '刷新令牌无效或已过期' });
+      return error(res, '刷新令牌无效或已过期', RESPONSE_CODES.UNAUTHORIZED, HTTP_STATUS.UNAUTHORIZED);
     }
 
     // 生成新的令牌
@@ -824,18 +782,14 @@ router.post('/refresh', async (req, res) => {
       [newAccessToken, newRefreshToken, getTokenTtlSeconds(newRefreshToken), userAgent, sessionRows[0].id.toString()]
     );
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '令牌刷新成功',
-      data: {
-        access_token: newAccessToken,
-        refresh_token: newRefreshToken,
-        expires_in: getTokenTtlSeconds(newAccessToken)
-      }
-    });
-  } catch (error) {
-    console.error('刷新令牌失败:', error);
-    res.status(HTTP_STATUS.UNAUTHORIZED).json({ code: RESPONSE_CODES.UNAUTHORIZED, message: '刷新令牌无效' });
+    success(res, {
+      access_token: newAccessToken,
+      refresh_token: newRefreshToken,
+      expires_in: getTokenTtlSeconds(newAccessToken)
+    }, '令牌刷新成功');
+  } catch (err) {
+    console.error('刷新令牌失败:', err);
+    error(res, '刷新令牌无效', RESPONSE_CODES.UNAUTHORIZED, HTTP_STATUS.UNAUTHORIZED);
   }
 });
 
@@ -853,13 +807,10 @@ router.post('/logout', authenticateToken, async (req, res) => {
 
     console.log(`用户退出成功 - 用户ID: ${userId}`);
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '退出成功'
-    });
-  } catch (error) {
-    console.error('退出登录失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, null, '退出成功');
+  } catch (err) {
+    console.error('退出登录失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -877,7 +828,7 @@ router.get('/me', authenticateToken, async (req, res) => {
     );
 
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     const user = userRows[0];
@@ -911,14 +862,10 @@ router.get('/me', authenticateToken, async (req, res) => {
       user.ban = null;
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: user
-    });
-  } catch (error) {
-    console.error('获取用户信息失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, user, 'success');
+  } catch (err) {
+    console.error('获取用户信息失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -928,7 +875,7 @@ router.post('/admin/login', async (req, res) => {
     const { username, password } = req.body;
 
     if (!username || !password) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '缺少必要参数' });
+      return error(res, '缺少必要参数', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 锁定检查（账号+IP 维度，防暴力破解）
@@ -945,7 +892,7 @@ router.post('/admin/login', async (req, res) => {
 
     if (adminRows.length === 0) {
       recordLoginFail(adminLockKey);
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '管理员账号不存在' });
+      return error(res, '管理员账号不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     const admin = adminRows[0];
@@ -958,7 +905,7 @@ router.post('/admin/login', async (req, res) => {
 
     if (passwordCheck.length === 0) {
       recordLoginFail(adminLockKey);
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '密码错误' });
+      return error(res, '密码错误', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 登录成功，清除失败记录
@@ -990,21 +937,17 @@ router.post('/admin/login', async (req, res) => {
     // 移除密码字段
     delete admin.password;
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '登录成功',
-      data: {
-        admin,
-        tokens: {
-          access_token: accessToken,
-          refresh_token: refreshToken,
-          expires_in: getTokenTtlSeconds(accessToken)
-        }
+    success(res, {
+      admin,
+      tokens: {
+        access_token: accessToken,
+        refresh_token: refreshToken,
+        expires_in: getTokenTtlSeconds(accessToken)
       }
-    });
-  } catch (error) {
-    console.error('管理员登录失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, '登录成功');
+  } catch (err) {
+    console.error('管理员登录失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -1013,7 +956,7 @@ router.get('/admin/me', authenticateToken, async (req, res) => {
   try {
     // 检查是否为管理员token
     if (!req.user.type || req.user.type !== 'admin') {
-      return res.status(HTTP_STATUS.FORBIDDEN).json({ code: RESPONSE_CODES.FORBIDDEN, message: '权限不足' });
+      return error(res, '权限不足', RESPONSE_CODES.FORBIDDEN, HTTP_STATUS.FORBIDDEN);
     }
 
     const adminId = req.user.adminId;
@@ -1024,17 +967,13 @@ router.get('/admin/me', authenticateToken, async (req, res) => {
     );
 
     if (adminRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '管理员不存在' });
+      return error(res, '管理员不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: adminRows[0]
-    });
-  } catch (error) {
-    console.error('获取管理员信息失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, adminRows[0], 'success');
+  } catch (err) {
+    console.error('获取管理员信息失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -1045,7 +984,7 @@ router.post('/admin/refresh', async (req, res) => {
     const { refresh_token } = req.body;
 
     if (!refresh_token) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '缺少刷新令牌' });
+      return error(res, '缺少刷新令牌', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 验证刷新令牌
@@ -1053,7 +992,7 @@ router.post('/admin/refresh', async (req, res) => {
 
     // 检查是否为管理员令牌
     if (!decoded.type || decoded.type !== 'admin') {
-      return res.status(HTTP_STATUS.UNAUTHORIZED).json({ code: RESPONSE_CODES.UNAUTHORIZED, message: '无效的刷新令牌' });
+      return error(res, '无效的刷新令牌', RESPONSE_CODES.UNAUTHORIZED, HTTP_STATUS.UNAUTHORIZED);
     }
 
     // 检查会话是否有效
@@ -1063,7 +1002,7 @@ router.post('/admin/refresh', async (req, res) => {
     );
 
     if (sessionRows.length === 0) {
-      return res.status(HTTP_STATUS.UNAUTHORIZED).json({ code: RESPONSE_CODES.UNAUTHORIZED, message: '刷新令牌无效或已过期' });
+      return error(res, '刷新令牌无效或已过期', RESPONSE_CODES.UNAUTHORIZED, HTTP_STATUS.UNAUTHORIZED);
     }
 
     // 生成新的令牌
@@ -1087,18 +1026,14 @@ router.post('/admin/refresh', async (req, res) => {
       [newAccessToken, newRefreshToken, getTokenTtlSeconds(newRefreshToken), userAgent, sessionRows[0].id.toString()]
     );
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '令牌刷新成功',
-      data: {
-        access_token: newAccessToken,
-        refresh_token: newRefreshToken,
-        expires_in: getTokenTtlSeconds(newAccessToken)
-      }
-    });
-  } catch (error) {
-    console.error('刷新令牌失败:', error);
-    res.status(HTTP_STATUS.UNAUTHORIZED).json({ code: RESPONSE_CODES.UNAUTHORIZED, message: '刷新令牌无效' });
+    success(res, {
+      access_token: newAccessToken,
+      refresh_token: newRefreshToken,
+      expires_in: getTokenTtlSeconds(newAccessToken)
+    }, '令牌刷新成功');
+  } catch (err) {
+    console.error('刷新令牌失败:', err);
+    error(res, '刷新令牌无效', RESPONSE_CODES.UNAUTHORIZED, HTTP_STATUS.UNAUTHORIZED);
   }
 });
 
@@ -1107,7 +1042,7 @@ router.post('/admin/logout', authenticateToken, async (req, res) => {
   try {
     // 检查是否为管理员token
     if (!req.user.type || req.user.type !== 'admin') {
-      return res.status(HTTP_STATUS.FORBIDDEN).json({ code: RESPONSE_CODES.FORBIDDEN, message: '权限不足' });
+      return error(res, '权限不足', RESPONSE_CODES.FORBIDDEN, HTTP_STATUS.FORBIDDEN);
     }
 
     const adminId = req.user.adminId || req.user.id;
@@ -1119,13 +1054,10 @@ router.post('/admin/logout', authenticateToken, async (req, res) => {
       [adminId.toString(), token]
     );
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '登出成功'
-    });
-  } catch (error) {
-    console.error('管理员登出失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, null, '登出成功');
+  } catch (err) {
+    console.error('管理员登出失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 

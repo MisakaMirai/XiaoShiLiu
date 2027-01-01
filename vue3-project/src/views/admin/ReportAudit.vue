@@ -52,10 +52,10 @@
             </div>
           </button>
         </div>
-        <div v-if="pagination.totalPages > 1" class="queue-pager">
+        <div v-if="pagination.pages > 1" class="queue-pager">
           <button class="btn btn-outline btn-sm" :disabled="pagination.page <= 1 || loading" @click="changePage(-1)">上一页</button>
-          <span>{{ pagination.page }} / {{ pagination.totalPages }}</span>
-          <button class="btn btn-outline btn-sm" :disabled="pagination.page >= pagination.totalPages || loading"
+          <span>{{ pagination.page }} / {{ pagination.pages }}</span>
+          <button class="btn btn-outline btn-sm" :disabled="pagination.page >= pagination.pages || loading"
             @click="changePage(1)">下一页</button>
         </div>
       </section>
@@ -209,7 +209,7 @@ const {
 } = useAdminContentPreview()
 
 const items = ref([])
-const pagination = reactive({ page: 1, limit: 20, total: 0, totalPages: 0 })
+const pagination = reactive({ page: 1, limit: 20, total: 0, pages: 0 })
 const filters = reactive({ status: '0', target_type: '' })
 
 const loading = ref(false)
@@ -282,8 +282,8 @@ async function loadList(showLoading = true) {
     const data = await readJson(await fetch(`${apiConfig.baseURL}/admin/reports?${params}`, {
       headers: getAuthHeaders()
     }))
-    items.value = data.data || []
-    Object.assign(pagination, data.pagination || { total: 0, totalPages: 0 })
+    items.value = data.list || []
+    Object.assign(pagination, data.pagination || { total: 0, pages: 0 })
 
     if (!items.value.length) {
       detail.value = null
@@ -345,7 +345,7 @@ function clearFilters() {
 
 function changePage(offset) {
   const next = pagination.page + offset
-  if (next < 1 || next > pagination.totalPages) return
+  if (next < 1 || next > pagination.pages) return
   pagination.page = next
   loadList()
 }

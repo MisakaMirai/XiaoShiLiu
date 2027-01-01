@@ -91,9 +91,9 @@ export async function getPostList(params = {}) {
         // 获取用户收藏的笔记
         response = await postApi.getUserCollections(userId, { page, limit })
 
-        if (response && response.success && response.data && response.data.collections) {
+        if (response && response.success && response.data && response.data.list) {
           return {
-            posts: response.data.collections.map(transformPostData),
+            posts: response.data.list.map(transformPostData),
             pagination: response.data.pagination,
             hasMore: response.data.pagination.page < response.data.pagination.pages
           }
@@ -102,9 +102,9 @@ export async function getPostList(params = {}) {
         // 获取用户点赞的笔记
         response = await userApi.getUserLikes(userId, { page, limit })
 
-        if (response && response.success && response.data && response.data.posts) {
+        if (response && response.success && response.data && response.data.list) {
           return {
-            posts: response.data.posts.map(transformPostData),
+            posts: response.data.list.map(transformPostData),
             pagination: response.data.pagination,
             hasMore: response.data.pagination.page < response.data.pagination.pages
           }
@@ -131,9 +131,9 @@ export async function getPostList(params = {}) {
           ? await postApi.getMyPosts(query)
           : await postApi.getUserPosts(userId, query)
 
-        if (response && response.success && response.data && response.data.posts) {
+        if (response && response.success && response.data && response.data.list) {
           return {
-            posts: response.data.posts.map(transformPostData),
+            posts: response.data.list.map(transformPostData),
             pagination: response.data.pagination,
             hasMore: response.data.pagination.page < response.data.pagination.pages
           }
@@ -158,9 +158,9 @@ export async function getPostList(params = {}) {
       response = await searchApi.search(query)
 
       // 适配新的搜索API返回格式 - posts模式返回笔记数据
-      if (response && response.success && response.data && response.data.posts && response.data.posts.data) {
+      if (response && response.success && response.data && response.data.posts && response.data.posts.list) {
         return {
-          posts: response.data.posts.data.map(transformPostData),
+          posts: response.data.posts.list.map(transformPostData),
           pagination: response.data.posts.pagination,
           hasMore: response.data.posts.pagination.page < response.data.posts.pagination.pages
         }
@@ -207,8 +207,8 @@ export async function getPostList(params = {}) {
 
 
 
-    if (response && response.data && response.data.posts) {
-      const transformedPosts = response.data.posts.map(transformPostData)
+    if (response && response.data && response.data.list) {
+      const transformedPosts = response.data.list.map(transformPostData)
 
       return {
         posts: transformedPosts,
@@ -468,8 +468,8 @@ export async function getDraftPosts(params = {}) {
 
     const response = await postApi.getDrafts(queryParams)
 
-    if (response.success && response.data && response.data.posts) {
-      const transformedPosts = response.data.posts.map(transformPostData)
+    if (response.success && response.data && response.data.list) {
+      const transformedPosts = response.data.list.map(transformPostData)
 
       return {
         success: true,

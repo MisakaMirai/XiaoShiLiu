@@ -21,16 +21,16 @@ test('GET /api/health 返回 200 与健康状态', async () => {
   assert.equal(res.status, 200)
   assert.equal(res.body.code, 200)
   assert.equal(res.body.message, 'OK')
-  assert.equal(typeof res.body.timestamp, 'string')
-  assert.ok(Number.isFinite(Date.parse(res.body.timestamp)), 'timestamp 应是可解析的 ISO 时间')
-  assert.equal(typeof res.body.uptime, 'number')
+  assert.equal(typeof res.body.data.timestamp, 'string')
+  assert.ok(Number.isFinite(Date.parse(res.body.data.timestamp)), 'timestamp 应是可解析的 ISO 时间')
+  assert.equal(typeof res.body.data.uptime, 'number')
 })
 
 test('未知接口返回统一结构的 404 JSON', async () => {
   const res = await request(app).get('/api/not-exist')
 
   assert.equal(res.status, 404)
-  assert.deepEqual(res.body, { code: 404, message: '接口不存在' })
+  assert.deepEqual(res.body, { code: 404, message: '接口不存在', data: null })
 })
 
 test('未注册的 HTTP 方法同样落到 404 JSON，而不是 HTML 错误页', async () => {

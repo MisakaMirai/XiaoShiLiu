@@ -264,7 +264,7 @@ async function loadList(showLoading = true) {
     const data = await readJson(await fetch(`${apiConfig.baseURL}/admin/comments-audit?${params}`, {
       headers: getAuthHeaders()
     }))
-    items.value = data.data || []
+    items.value = data.list || []
     Object.assign(pagination, data.pagination || { total: 0, pages: 0 })
 
     if (!items.value.length) {
@@ -315,7 +315,7 @@ async function loadContext(item) {
     tasks.push(fetch(`${apiConfig.baseURL}/admin/comments?id=${item.parent_id}`, {
       headers: getAuthHeaders()
     }).then(readJson).then(data => {
-      if (activeId.value === item.id) parentComment.value = data?.data?.[0] || null
+      if (activeId.value === item.id) parentComment.value = data?.list?.[0] || null
     }).catch(() => {
       if (activeId.value === item.id) parentComment.value = null
     }))

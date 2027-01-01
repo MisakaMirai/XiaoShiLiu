@@ -44,11 +44,11 @@ async function saveImageToLocal(fileBuffer, filename, mimetype) {
       success: true,
       url: url
     };
-  } catch (error) {
-    console.error('❌ 图片本地保存失败:', error.message);
+  } catch (err) {
+    console.error('❌ 图片本地保存失败:', err.message);
     return {
       success: false,
-      message: error.message || '图片本地保存失败'
+      message: err.message || '图片本地保存失败'
     };
   }
 }
@@ -92,11 +92,11 @@ async function saveVideoToLocal(fileBuffer, filename, mimetype) {
       success: true,
       url: url
     };
-  } catch (error) {
-    console.error('❌ 视频本地保存失败:', error.message);
+  } catch (err) {
+    console.error('❌ 视频本地保存失败:', err.message);
     return {
       success: false,
-      message: error.message || '视频本地保存失败'
+      message: err.message || '视频本地保存失败'
     };
   }
 }
@@ -190,11 +190,11 @@ async function uploadToImageHost(fileBuffer, filename, mimetype) {
       success: false,
       message: response.data.message || response.data.error || '图床上传失败'
     };
-  } catch (error) {
-    console.error('❌ 图床上传失败:', error.message);
+  } catch (err) {
+    console.error('❌ 图床上传失败:', err.message);
     return {
       success: false,
-      message: error.message || '图床上传失败'
+      message: err.message || '图床上传失败'
     };
   }
 }
@@ -273,11 +273,11 @@ async function uploadImageToR2(fileBuffer, filename, mimetype) {
       success: true,
       url: fileUrl
     };
-  } catch (error) {
-    console.error('Cloudflare R2 图片上传失败:', error.message);
+  } catch (err) {
+    console.error('Cloudflare R2 图片上传失败:', err.message);
     return {
       success: false,
-      message: error.message || 'Cloudflare R2 图片上传失败'
+      message: err.message || 'Cloudflare R2 图片上传失败'
     };
   }
 }
@@ -335,11 +335,11 @@ async function uploadImageToOSS(fileBuffer, filename, mimetype) {
       success: true,
       url: `${baseUrl}/${uniqueFilename}`
     };
-  } catch (error) {
-    console.error('阿里云 OSS 图片上传失败:', error.message);
+  } catch (err) {
+    console.error('阿里云 OSS 图片上传失败:', err.message);
     return {
       success: false,
-      message: error.message || '阿里云 OSS 图片上传失败'
+      message: err.message || '阿里云 OSS 图片上传失败'
     };
   }
 }
@@ -418,11 +418,11 @@ async function uploadVideoToR2(fileBuffer, filename, mimetype) {
       success: true,
       url: fileUrl
     };
-  } catch (error) {
-    console.error('Cloudflare R2 视频上传失败:', error.message);
+  } catch (err) {
+    console.error('Cloudflare R2 视频上传失败:', err.message);
     return {
       success: false,
-      message: error.message || 'Cloudflare R2 视频上传失败'
+      message: err.message || 'Cloudflare R2 视频上传失败'
     };
   }
 }
@@ -482,11 +482,11 @@ async function uploadVideoToOSS(fileBuffer, filename, mimetype) {
       success: true,
       url: `${baseUrl}/${uniqueFilename}`
     };
-  } catch (error) {
-    console.error('阿里云 OSS 视频上传失败:', error.message);
+  } catch (err) {
+    console.error('阿里云 OSS 视频上传失败:', err.message);
     return {
       success: false,
-      message: error.message || '阿里云 OSS 视频上传失败'
+      message: err.message || '阿里云 OSS 视频上传失败'
     };
   }
 }
@@ -513,15 +513,15 @@ async function uploadFileToImageHost(filePath, originalname, mimetype, deleteAft
     }
 
     return result;
-  } catch (error) {
-    console.error('❌ 图片上传失败:', error.message);
+  } catch (err) {
+    console.error('❌ 图片上传失败:', err.message);
     // 确保删除临时文件
     if (deleteAfterUpload && fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
     }
     return {
       success: false,
-      message: error.message || '图片上传失败'
+      message: err.message || '图片上传失败'
     };
   }
 }

@@ -7,6 +7,7 @@ const NotificationHelper = require('../utils/notificationHelper');
 const { extractMentionedUsers, hasMentions } = require('../utils/mentionParser');
 const { sanitizeContent } = require('../utils/contentSecurity');
 const { checkSensitiveWord, USER_WHITELIST } = require('../scripts/local-sensitive-word-check');
+const { success, error } = require('../utils/responseHelper')
 
 // 递归删除评论及其子评论，返回删除总数、其中计入 comment_count 的数量与全部被删ID
 async function deleteCommentRecursive(commentId, status) {
@@ -49,7 +50,7 @@ router.post('/', authenticateToken, async (req, res) => {
 
     // 验证必填字段：笔记ID必填，内容与图片至少一项非空
     if (!post_id) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '笔记ID不能为空' });
+      return error(res, '笔记ID不能为空', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 对内容进行安全过滤，防止XSS攻击（纯图片评论时内容可能为空或未传）
@@ -57,17 +58,17 @@ router.post('/', authenticateToken, async (req, res) => {
 
     // 以将要入库的内容为准：过滤后仍为空且没有图片时拒绝
     if (!sanitizedContent && images.length === 0) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '评论内容或图片不能为空' });
+      return error(res, '评论内容或图片不能为空', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 验证笔记是否存在且已公开：非公开笔记（草稿/待审/未过审）仅作者本人可评论
     const [postRows] = await pool.execute('SELECT id, status, user_id FROM posts WHERE id = ?', [post_id.toString()]);
     if (postRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '笔记不存在' });
+      return error(res, '笔记不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     // 非公开笔记统一返回不存在，避免泄露其存在性
     if (postRows[0].status !== 0 && postRows[0].user_id !== userId) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '笔记不存在' });
+      return error(res, '笔记不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     // 如果是回复评论，验证父评论存在且属于同一笔记，并确定所属根评论
@@ -75,7 +76,7 @@ router.post('/', authenticateToken, async (req, res) => {
     if (parent_id) {
       const [parentRows] = await pool.execute('SELECT id, root_id FROM comments WHERE id = ? AND post_id = ?',[parent_id.toString(), post_id.toString()]);
       if (parentRows.length === 0) {
-        return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '父评论不存在或不属于该笔记' });
+        return error(res, '父评论不存在或不属于该笔记', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
       }
       // 直接回复顶级评论时 root_id 为父评论ID，回复子评论时沿用父评论的 root_id
       rootId = parentRows[0].root_id || parentRows[0].id;
@@ -159,8 +160,8 @@ router.post('/', authenticateToken, async (req, res) => {
                 await NotificationHelper.insertNotification(pool, mentionNotificationData);
               }
             }
-          } catch (error) {
-            console.error('处理@用户通知失败 - 用户: %s:', mentionedUser.userId, error);
+          } catch (err) {
+            console.error('处理@用户通知失败 - 用户: %s:', mentionedUser.userId, err);
           }
         }
       }
@@ -189,14 +190,10 @@ router.post('/', authenticateToken, async (req, res) => {
 
     console.log('创建评论成功 - 用户ID: %s, 评论ID: %s, 状态: %s', userId, commentId, commentStatus);
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: commentStatus === 1 ? '评论成功' : '评论已提交，审核通过后展示',
-      data: commentData
-    });
-  } catch (error) {
-    console.error('创建评论失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, commentData, commentStatus === 1 ? '评论成功' : '评论已提交，审核通过后展示');
+  } catch (err) {
+    console.error('创建评论失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -215,10 +212,10 @@ router.get('/:id/replies', optionalAuth, async (req, res) => {
       [parentId.toString()]
     );
     if (rootRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '评论不存在' });
+      return error(res, '评论不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     if (rootRows[0].status !== 0 && rootRows[0].user_id !== currentUserId) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '评论不存在' });
+      return error(res, '评论不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     // 获取根评论下的所有回复（所有层级扁平化），他人只看已过审，本人可看自己的待审/未过审
     const [rows] = await pool.execute(
@@ -281,22 +278,18 @@ router.get('/:id/replies', optionalAuth, async (req, res) => {
     const total = countResult[0].total;
 
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        comments: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取子评论列表失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取子评论列表失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -316,41 +309,37 @@ router.put('/:id/pin', authenticateToken, async (req, res) => {
     );
 
     if (commentRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '评论不存在' });
+      return error(res, '评论不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     const comment = commentRows[0];
 
     // 仅顶级评论支持置顶
     if (comment.parent_id) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '只能置顶顶级评论' });
+      return error(res, '只能置顶顶级评论', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 校验帖子作者身份
     const [postRows] = await pool.execute('SELECT user_id FROM posts WHERE id = ?', [comment.post_id.toString()]);
     if (postRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '笔记不存在' });
+      return error(res, '笔记不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     if (postRows[0].user_id !== userId) {
-      return res.status(HTTP_STATUS.FORBIDDEN).json({ code: RESPONSE_CODES.FORBIDDEN, message: '只有帖子作者可以置顶评论' });
+      return error(res, '只有帖子作者可以置顶评论', RESPONSE_CODES.FORBIDDEN, HTTP_STATUS.FORBIDDEN);
     }
 
     await pool.execute('UPDATE comments SET is_pinned = ? WHERE id = ?', [pinned ? 1 : 0, commentId.toString()]);
 
     console.log('%s评论成功 - 评论ID: %s, 操作者用户ID: %s', pinned ? '置顶' : '取消置顶', commentId, userId);
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: pinned ? '评论已置顶' : '已取消置顶',
-      data: {
-        id: commentId,
-        pinned: pinned
-      }
-    });
-  } catch (error) {
-    console.error('置顶评论失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, {
+      id: commentId,
+      pinned: pinned
+    }, pinned ? '评论已置顶' : '已取消置顶');
+  } catch (err) {
+    console.error('置顶评论失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -367,7 +356,7 @@ router.delete('/:id', authenticateToken, async (req, res) => {
     );
 
     if (commentRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '评论不存在' });
+      return error(res, '评论不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     const comment = commentRows[0];
@@ -379,7 +368,7 @@ router.delete('/:id', authenticateToken, async (req, res) => {
       isAuthorized = postRows.length > 0 && postRows[0].user_id === userId;
     }
     if (!isAuthorized) {
-      return res.status(HTTP_STATUS.FORBIDDEN).json({ code: RESPONSE_CODES.FORBIDDEN, message: '只能删除自己发布的评论或自己帖子下的评论' });
+      return error(res, '只能删除自己发布的评论或自己帖子下的评论', RESPONSE_CODES.FORBIDDEN, HTTP_STATUS.FORBIDDEN);
     }
 
     // 使用递归删除函数删除评论及其所有子评论
@@ -390,17 +379,13 @@ router.delete('/:id', authenticateToken, async (req, res) => {
 
     console.log('删除评论成功 - 用户ID: %s, 评论ID: %s', userId, commentId);
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '删除成功',
-      data: {
-        id: commentId,
-        deletedCount: deleteResult.deletedCount
-      }
-    });
-  } catch (error) {
-    console.error('删除评论失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, {
+      id: commentId,
+      deletedCount: deleteResult.deletedCount
+    }, '删除成功');
+  } catch (err) {
+    console.error('删除评论失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 

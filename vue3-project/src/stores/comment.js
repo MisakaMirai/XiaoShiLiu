@@ -81,9 +81,9 @@ export const useCommentStore = defineStore('comment', () => {
                 throw new Error('响应数据为空')
             }
 
-            if (response.success && response.data && response.data.comments) {
+            if (response.success && response.data && response.data.list) {
                 // 处理顶级评论数据格式
-                const parentComments = response.data.comments.map(comment => ({
+                const parentComments = response.data.list.map(comment => ({
                     id: comment.id,
                     user_id: comment.user_display_id || comment.user_id, // 小石榴号（用于导航）
                     user_auto_id: comment.user_auto_id || comment.user_id, // 用户自增ID（用于权限判断）
@@ -185,10 +185,10 @@ export const useCommentStore = defineStore('comment', () => {
                 // 显式传 limit，与后端默认值一致，避免后端调整默认分页后前后端页大小不一致
                 const response = await commentApi.getReplies(commentId, { page, limit: 10 })
 
-                if (response && response.success && response.data && response.data.comments) {
+                if (response && response.success && response.data && response.data.list) {
                     const pagination = response.data.pagination || {}
                     const pages = pagination.pages || 0
-                    const replies = response.data.comments.map(mapReply)
+                    const replies = response.data.list.map(mapReply)
 
                     // 去重后按时间排序合并：本地新增的回复与后续分页数据保持服务端顺序
                     const existingIds = new Set((comment.replies || []).map(reply => String(reply.id)))

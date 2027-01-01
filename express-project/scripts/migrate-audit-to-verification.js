@@ -438,8 +438,8 @@ async function migrate() {
       pool.end().finally(() => process.exit(0));
     });
 
-  } catch (error) {
-    console.error('迁移失败:', error.message);
+  } catch (err) {
+    console.error('迁移失败:', err.message);
     console.log('\n按回车键退出...');
     process.stdin.once('data', () => {
       pool.end().finally(() => process.exit(1));

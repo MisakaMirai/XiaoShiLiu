@@ -5,6 +5,7 @@ const { pool } = require('../config/config');
 const { optionalAuth, authenticateToken } = require('../middleware/auth');
 const NotificationHelper = require('../utils/notificationHelper');
 const { sanitizeContent } = require('../utils/contentSecurity');
+const { success, error } = require('../utils/responseHelper')
 
 // 搜索用户（必须放在 /:id 之前）
 router.get('/search', optionalAuth, async (req, res) => {
@@ -16,7 +17,7 @@ router.get('/search', optionalAuth, async (req, res) => {
     const currentUserId = req.user ? req.user.id : null;
 
     if (!keyword) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '请输入搜索关键词' });
+      return error(res, '请输入搜索关键词', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 搜索用户：支持昵称和小石榴号搜索
@@ -85,23 +86,19 @@ router.get('/search', optionalAuth, async (req, res) => {
     );
     const total = countResult[0].total;
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        users: rows,
-        keyword,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      keyword,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('搜索用户失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('搜索用户失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -118,11 +115,7 @@ router.get('/:id/personality-tags', async (req, res) => {
 
     if (rows.length === 0) {
       console.log('❌ 用户不存在:', userIdParam);
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '用户不存在',
-        data: null
-      });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
 
     const personalityTags = rows[0];
@@ -138,14 +131,10 @@ router.get('/:id/personality-tags', async (req, res) => {
       }
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: personalityTags
-    });
-  } catch (error) {
-    console.error('获取用户个性标签失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, personalityTags, 'success');
+  } catch (err) {
+    console.error('获取用户个性标签失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -164,11 +153,7 @@ router.get('/:id', async (req, res) => {
 
     if (rows.length === 0) {
       console.log('❌ 用户不存在:', userIdParam);
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '用户不存在',
-        data: null
-      });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND)
     }
 
     const user = rows[0];
@@ -202,14 +187,10 @@ router.get('/:id', async (req, res) => {
       user.ban = null;
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: user
-    });
-  } catch (error) {
-    console.error('获取用户信息失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, user, 'success');
+  } catch (err) {
+    console.error('获取用户信息失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -228,22 +209,18 @@ router.get('/', async (req, res) => {
     const [countResult] = await pool.execute('SELECT COUNT(*) as total FROM users');
     const total = countResult[0].total;
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        users: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取用户列表失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取用户列表失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -366,22 +343,18 @@ router.get('/me/posts', authenticateToken, async (req, res) => {
     const [countResult] = await pool.execute(countQuery, countParams);
     const total = countResult[0].total;
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        posts: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取本人笔记列表失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取本人笔记列表失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -400,7 +373,7 @@ router.get('/:id/posts', optionalAuth, async (req, res) => {
     // 始终通过小石榴号查找对应的数字ID
     const [userRows] = await pool.execute('SELECT id FROM users WHERE user_id = ?', [userIdParam]);
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     const userId = userRows[0].id;
 
@@ -512,22 +485,18 @@ router.get('/:id/posts', optionalAuth, async (req, res) => {
     const total = countResult[0].total;
 
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        posts: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取用户笔记列表失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取用户笔记列表失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -543,7 +512,7 @@ router.get('/:id/collections', optionalAuth, async (req, res) => {
     // 始终通过小石榴号查找对应的数字ID
     const [userRows] = await pool.execute('SELECT id FROM users WHERE user_id = ?', [userIdParam]);
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     const userId = userRows[0].id;
 
@@ -630,22 +599,18 @@ router.get('/:id/collections', optionalAuth, async (req, res) => {
     );
     const total = countResult[0].total;
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        collections: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取收藏列表失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取收藏列表失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -661,7 +626,7 @@ router.get('/:id/likes', optionalAuth, async (req, res) => {
     // 始终通过小石榴号查找对应的数字ID
     const [userRows] = await pool.execute('SELECT id FROM users WHERE user_id = ?', [userIdParam]);
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     const userId = userRows[0].id;
 
@@ -749,22 +714,18 @@ router.get('/:id/likes', optionalAuth, async (req, res) => {
     );
     const total = countResult[0].total;
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        posts: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取点赞列表失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取点赞列表失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -778,13 +739,13 @@ router.post('/:id/follow', authenticateToken, async (req, res) => {
     // 始终通过小石榴号查找对应的数字ID
     const [userRows] = await pool.execute('SELECT id FROM users WHERE user_id = ?', [userIdParam]);
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     const userId = userRows[0].id;
 
     // 不能关注自己
     if (followerId == userId) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '不能关注自己' });
+      return error(res, '不能关注自己', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 检查是否已经关注
@@ -794,7 +755,7 @@ router.post('/:id/follow', authenticateToken, async (req, res) => {
     );
 
     if (existingFollow.length > 0) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '已经关注了该用户' });
+      return error(res, '已经关注了该用户', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 添加关注记录
@@ -818,10 +779,10 @@ router.post('/:id/follow', authenticateToken, async (req, res) => {
     }
 
     console.log(`关注成功 - 用户ID: ${followerId}, 目标用户ID: ${userId}`);
-    res.json({ code: RESPONSE_CODES.SUCCESS, message: '关注成功' });
-  } catch (error) {
-    console.error('关注失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, null, '关注成功');
+  } catch (err) {
+    console.error('关注失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -834,7 +795,7 @@ router.delete('/:id/follow', authenticateToken, async (req, res) => {
     // 始终通过小石榴号查找对应的数字ID
     const [userRows] = await pool.execute('SELECT id FROM users WHERE user_id = ?', [userIdParam]);
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     const userId = userRows[0].id;
 
@@ -845,7 +806,7 @@ router.delete('/:id/follow', authenticateToken, async (req, res) => {
     );
 
     if (result.affectedRows === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '关注记录不存在' });
+      return error(res, '关注记录不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     // 更新关注者的关注数
@@ -863,10 +824,10 @@ router.delete('/:id/follow', authenticateToken, async (req, res) => {
 
     console.log(`取消关注成功 - 用户ID: ${followerId}, 目标用户ID: ${userId}`);
     console.log(`已删除相关关注通知 - 接收者: ${userId}, 发送者: ${followerId}`);
-    res.json({ code: RESPONSE_CODES.SUCCESS, message: '取消关注成功' });
-  } catch (error) {
-    console.error('取消关注失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, null, '取消关注成功');
+  } catch (err) {
+    console.error('取消关注失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -880,7 +841,7 @@ router.get('/:id/follow-status', optionalAuth, async (req, res) => {
     // 始终通过小石榴号查找对应的数字ID
     const [userRows] = await pool.execute('SELECT id FROM users WHERE user_id = ?', [userIdParam]);
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     const userId = userRows[0].id;
 
@@ -917,19 +878,15 @@ router.get('/:id/follow-status', optionalAuth, async (req, res) => {
     }
     // 如果用户未登录，保持默认值：isFollowing = false, isMutual = false, buttonType = 'follow'
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        followed: isFollowing,
-        isFollowing,
-        isMutual,
-        buttonType
-      }
-    });
-  } catch (error) {
-    console.error('获取关注状态失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, {
+      followed: isFollowing,
+      isFollowing,
+      isMutual,
+      buttonType
+    }, 'success');
+  } catch (err) {
+    console.error('获取关注状态失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -945,7 +902,7 @@ router.get('/:id/following', optionalAuth, async (req, res) => {
     // 始终通过小石榴号查找对应的数字ID
     const [userRows] = await pool.execute('SELECT id FROM users WHERE user_id = ?', [userIdParam]);
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     const userId = userRows[0].id;
 
@@ -1016,22 +973,18 @@ router.get('/:id/following', optionalAuth, async (req, res) => {
     );
     const total = countResult[0].total;
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        following: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取关注列表失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取关注列表失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -1049,7 +1002,7 @@ router.get('/:id/followers', optionalAuth, async (req, res) => {
     // 始终通过小石榴号查找对应的数字ID
     const [userRows] = await pool.execute('SELECT id FROM users WHERE user_id = ?', [userIdParam]);
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     const userId = userRows[0].id;
 
@@ -1114,22 +1067,18 @@ router.get('/:id/followers', optionalAuth, async (req, res) => {
     const [countResult] = await pool.execute('SELECT COUNT(*) as total FROM follows WHERE following_id = ?', [userId.toString()]);
     const total = countResult[0].total;
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        followers: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取粉丝列表失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取粉丝列表失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -1147,7 +1096,7 @@ router.get('/:id/mutual-follows', optionalAuth, async (req, res) => {
     // 始终通过小石榴号查找对应的数字ID
     const [userRows] = await pool.execute('SELECT id FROM users WHERE user_id = ?', [userIdParam]);
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     const userId = userRows[0].id;
 
@@ -1234,22 +1183,18 @@ router.get('/:id/mutual-follows', optionalAuth, async (req, res) => {
     );
     const total = countResult[0].total;
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        mutualFollows: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取互关列表失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取互关列表失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -1262,7 +1207,7 @@ router.get('/:id/stats', async (req, res) => {
     // 通过小石榴号查找对应的数字ID
     const [userRows] = await pool.execute('SELECT id FROM users WHERE user_id = ?', [userIdParam]);
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     const userId = userRows[0].id;
 
@@ -1273,7 +1218,7 @@ router.get('/:id/stats', async (req, res) => {
     );
 
     if (userStats.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     // 获取笔记数量
@@ -1301,14 +1246,10 @@ router.get('/:id/stats', async (req, res) => {
     };
 
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: stats
-    });
-  } catch (error) {
-    console.error('获取用户统计信息失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, stats, 'success');
+  } catch (err) {
+    console.error('获取用户统计信息失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -1324,18 +1265,18 @@ router.put('/:id', authenticateToken, async (req, res) => {
     // 始终通过小石榴号查找对应的数字ID
     const [userRows] = await pool.execute('SELECT id FROM users WHERE user_id = ?', [userIdParam]);
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     const targetUserId = userRows[0].id;
 
     // 检查是否是用户本人
     if (currentUserId !== targetUserId) {
-      return res.status(HTTP_STATUS.FORBIDDEN).json({ code: RESPONSE_CODES.FORBIDDEN, message: '只能修改自己的资料' });
+      return error(res, '只能修改自己的资料', RESPONSE_CODES.FORBIDDEN, HTTP_STATUS.FORBIDDEN);
     }
 
     // 验证必填字段
     if (!nickname || !nickname.trim()) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '昵称不能为空' });
+      return error(res, '昵称不能为空', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 构建更新SQL
@@ -1406,14 +1347,10 @@ router.put('/:id', authenticateToken, async (req, res) => {
       [targetUserId.toString()]
     );
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '资料更新成功',
-      data: updatedUser[0]
-    });
-  } catch (error) {
-    console.error('更新用户资料失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, updatedUser[0], '资料更新成功');
+  } catch (err) {
+    console.error('更新用户资料失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -1428,23 +1365,23 @@ router.put('/:id/password', authenticateToken, async (req, res) => {
 
     // 验证必填字段
     if (!currentPassword || !newPassword) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '当前密码和新密码不能为空' });
+      return error(res, '当前密码和新密码不能为空', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     if (newPassword.length < 6) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '新密码长度不能少于6位' });
+      return error(res, '新密码长度不能少于6位', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 始终通过小石榴号查找对应的数字ID
     const [userRows] = await pool.execute('SELECT id FROM users WHERE user_id = ?', [userIdParam]);
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     const targetUserId = userRows[0].id;
 
     // 检查是否是用户本人
     if (currentUserId !== targetUserId) {
-      return res.status(HTTP_STATUS.FORBIDDEN).json({ code: RESPONSE_CODES.FORBIDDEN, message: '只能修改自己的密码' });
+      return error(res, '只能修改自己的密码', RESPONSE_CODES.FORBIDDEN, HTTP_STATUS.FORBIDDEN);
     }
 
     // 验证当前密码（使用SHA2哈希比较）
@@ -1454,7 +1391,7 @@ router.put('/:id/password', authenticateToken, async (req, res) => {
     );
 
     if (passwordRows.length === 0) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '当前密码错误' });
+      return error(res, '当前密码错误', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 改密后旧令牌必须立即失效：保留当前设备的会话，其余会话（含被盗令牌）全部吊销
@@ -1469,13 +1406,10 @@ router.put('/:id/password', authenticateToken, async (req, res) => {
       [newPassword, targetUserId.toString()]
     );
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '密码修改成功'
-    });
-  } catch (error) {
-    console.error('修改密码失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, null, '密码修改成功');
+  } catch (err) {
+    console.error('修改密码失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -1489,13 +1423,13 @@ router.delete('/:id', authenticateToken, async (req, res) => {
     // 始终通过小石榴号查找对应的数字ID
     const [userRows] = await connection.execute('SELECT id FROM users WHERE user_id = ?', [userIdParam]);
     if (userRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '用户不存在' });
+      return error(res, '用户不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     const targetUserId = userRows[0].id;
 
     // 检查是否是用户本人
     if (currentUserId !== targetUserId) {
-      return res.status(HTTP_STATUS.FORBIDDEN).json({ code: RESPONSE_CODES.FORBIDDEN, message: '只能删除自己的账号' });
+      return error(res, '只能删除自己的账号', RESPONSE_CODES.FORBIDDEN, HTTP_STATUS.FORBIDDEN);
     }
 
     // 开始事务
@@ -1511,17 +1445,14 @@ router.delete('/:id', authenticateToken, async (req, res) => {
     // 提交事务
     await connection.commit();
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '账号删除成功'
-    });
-  } catch (error) {
+    success(res, null, '账号删除成功');
+  } catch (err) {
     // 回滚事务
     if (connection) {
       await connection.rollback();
     }
-    console.error('删除账号失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    console.error('删除账号失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   } finally {
     if (connection) {
       connection.release();
@@ -1537,18 +1468,12 @@ router.post('/verification', authenticateToken, async (req, res) => {
 
     // 验证输入
     if (!type || !real_name || !id_card) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({
-        code: RESPONSE_CODES.VALIDATION_ERROR,
-        message: '认证类型、真实姓名和身份证号/信用代码是必填项'
-      });
+      return error(res, '认证类型、真实姓名和身份证号/信用代码是必填项', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 验证认证类型
     if (type !== 1 && type !== 2) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({
-        code: RESPONSE_CODES.VALIDATION_ERROR,
-        message: '无效的认证类型'
-      });
+      return error(res, '无效的认证类型', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 检查是否已有认证记录
@@ -1561,24 +1486,15 @@ router.post('/verification', authenticateToken, async (req, res) => {
       const existingStatus = existingVerification[0].status;
       // 如果已有记录且状态为待审核(0)，则不允许重复提交
       if (existingStatus === 0) {
-        return res.status(HTTP_STATUS.BAD_REQUEST).json({
-          code: RESPONSE_CODES.VALIDATION_ERROR,
-          message: '您已有认证申请正在审核中，请耐心等待'
-        });
+        return error(res, '您已有认证申请正在审核中，请耐心等待', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
       }
       // 如果已有记录且状态为已通过(1)，则不允许重复提交
       if (existingStatus === 1) {
-        return res.status(HTTP_STATUS.BAD_REQUEST).json({
-          code: RESPONSE_CODES.VALIDATION_ERROR,
-          message: '您已通过认证，无需重复申请'
-        });
+        return error(res, '您已通过认证，无需重复申请', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
       }
       // 如果已有记录且状态为已拒绝(2)，则要求先撤回再提交
       if (existingStatus === 2) {
-        return res.status(HTTP_STATUS.BAD_REQUEST).json({
-          code: RESPONSE_CODES.VALIDATION_ERROR,
-          message: '您的认证申请已被拒绝，如需重新申请请先撤回当前认证'
-        });
+        return error(res, '您的认证申请已被拒绝，如需重新申请请先撤回当前认证', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
       }
     }
 
@@ -1594,19 +1510,12 @@ router.post('/verification', authenticateToken, async (req, res) => {
       [type.toString(), userId.toString()]
     );
 
-    res.status(HTTP_STATUS.OK).json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '认证申请提交成功，请耐心等待审核',
-      data: {
-        verificationId: result.insertId
-      }
-    });
-  } catch (error) {
-    console.error('提交认证申请错误:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR
-    });
+    success(res, {
+      verificationId: result.insertId
+    }, '认证申请提交成功，请耐心等待审核');
+  } catch (err) {
+    console.error('提交认证申请错误:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -1621,17 +1530,10 @@ router.get('/verification/status', authenticateToken, async (req, res) => {
       [userId.toString()]
     );
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: verifications
-    });
-  } catch (error) {
-    console.error('获取认证状态错误:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR
-    });
+    success(res, verifications, 'success');
+  } catch (err) {
+    console.error('获取认证状态错误:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -1647,10 +1549,7 @@ router.delete('/verification/revoke', authenticateToken, async (req, res) => {
     );
 
     if (existingVerifications.length === 0) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({
-        code: RESPONSE_CODES.VALIDATION_ERROR,
-        message: '没有找到可撤回的认证申请'
-      });
+      return error(res, '没有找到可撤回的认证申请', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 删除认证申请记录
@@ -1666,16 +1565,10 @@ router.delete('/verification/revoke', authenticateToken, async (req, res) => {
     );
 
     // 认证状态统一由 user_verification 表派生，删除记录后自动恢复为未认证
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '认证申请已撤回'
-    });
-  } catch (error) {
-    console.error('撤回认证申请错误:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR
-    });
+    success(res, null, '认证申请已撤回');
+  } catch (err) {
+    console.error('撤回认证申请错误:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 

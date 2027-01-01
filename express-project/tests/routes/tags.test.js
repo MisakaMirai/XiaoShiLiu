@@ -47,7 +47,7 @@ test('GET /api/tags 数据库异常时返回 500', async () => {
     }
     const res = await request(app).get('/api/tags')
     assert.equal(res.status, 500)
-    assert.deepEqual(res.body, { code: 500, message: '服务器内部错误' })
+    assert.deepEqual(res.body, { code: 500, message: '服务器内部错误', data: null })
   } finally {
     restore()
   }
@@ -109,7 +109,7 @@ test('GET /api/tags/hot 数据库异常时返回 500', async () => {
     }
     const res = await request(app).get('/api/tags/hot')
     assert.equal(res.status, 500)
-    assert.deepEqual(res.body, { code: 500, message: '服务器内部错误' })
+    assert.deepEqual(res.body, { code: 500, message: '服务器内部错误', data: null })
   } finally {
     restore()
   }

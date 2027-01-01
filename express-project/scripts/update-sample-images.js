@@ -18,8 +18,8 @@ class ImageUpdater {
       const filePath = path.join(__dirname, filename);
       const content = fs.readFileSync(filePath, 'utf8');
       return content.trim().split('\n').filter(link => link.trim());
-    } catch (error) {
-      console.error(`读取文件 ${filename} 失败:`, error);
+    } catch (err) {
+      console.error(`读取文件 ${filename} 失败:`, err);
       return [];
     }
   }
@@ -67,9 +67,9 @@ class ImageUpdater {
       }
 
       console.log(`用户头像更新完成，共更新 ${updatedCount} 个头像`);
-    } catch (error) {
-      console.error('❌ 更新用户头像失败:', error);
-      throw error;
+    } catch (err) {
+      console.error('❌ 更新用户头像失败:', err);
+      throw err;
     }
   }
 
@@ -100,9 +100,9 @@ class ImageUpdater {
       }
 
       console.log(`笔记图片更新完成，共更新 ${updatedCount} 个图片`);
-    } catch (error) {
-      console.error('❌ 更新笔记图片失败:', error);
-      throw error;
+    } catch (err) {
+      console.error('❌ 更新笔记图片失败:', err);
+      throw err;
     }
   }
 
@@ -123,8 +123,8 @@ class ImageUpdater {
 
       console.log(`用户头像: 总计 ${avatarStats[0].total} 个，其中 ${avatarStats[0].tc_alcy_count} 个来自 tc.alcy.cc`);
       console.log(`笔记图片: 总计 ${imageStats[0].total} 个，其中 ${imageStats[0].tc_alcy_count} 个来自 tc.alcy.cc`);
-    } catch (error) {
-      console.error('❌ 获取统计信息失败:', error);
+    } catch (err) {
+      console.error('❌ 获取统计信息失败:', err);
     }
   }
 
@@ -140,8 +140,8 @@ class ImageUpdater {
           try {
             const links = data.trim().split('\n').filter(link => link.trim());
             resolve(links);
-          } catch (error) {
-            reject(error);
+          } catch (err) {
+            reject(err);
           }
         });
       }).on('error', (error) => {
@@ -168,9 +168,9 @@ class ImageUpdater {
       this.newImageLinks = allPostLinks;
 
       console.log('图片链接文件更新完成\n');
-    } catch (error) {
-      console.error('❌ 更新图片链接文件失败:', error);
-      throw error;
+    } catch (err) {
+      console.error('❌ 更新图片链接文件失败:', err);
+      throw err;
     }
   }
 
@@ -218,8 +218,8 @@ class ImageUpdater {
       await this.printUpdateStats(connection);
 
       console.log('\n图片更新完成！');
-    } catch (error) {
-      console.error('❌ 更新过程中发生错误:', error);
+    } catch (err) {
+      console.error('❌ 更新过程中发生错误:', err);
     } finally {
       if (connection) {
         connection.release();

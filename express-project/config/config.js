@@ -319,9 +319,9 @@ async function loadRuntimeSettings() {
     }
 
     return true;
-  } catch (error) {
-    if (error.code !== 'ER_NO_SUCH_TABLE') {
-      console.warn('加载 AI 运行配置失败，继续使用 .env 默认值:', error.message);
+  } catch (err) {
+    if (err.code !== 'ER_NO_SUCH_TABLE') {
+      console.warn('加载 AI 运行配置失败，继续使用 .env 默认值:', err.message);
     }
     return false;
   }

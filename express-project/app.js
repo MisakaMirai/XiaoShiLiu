@@ -34,6 +34,7 @@ const adminRoutes = require('./routes/admin');
 const categoriesRoutes = require('./routes/categories');
 const mediaRoutes = require('./routes/media');
 const docsRoutes = require('./routes/docs');
+const { success, error } = require('./utils/responseHelper')
 
 const app = express();
 
@@ -53,10 +54,7 @@ const createLimiter = (options) => rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) => {
-    res.status(HTTP_STATUS.TOO_MANY_REQUESTS).json({
-      code: RESPONSE_CODES.TOO_MANY_REQUESTS,
-      message: '请求过于频繁，请稍后再试'
-    });
+    error(res, '请求过于频繁，请稍后再试', RESPONSE_CODES.TOO_MANY_REQUESTS, HTTP_STATUS.TOO_MANY_REQUESTS);
   },
   ...options.extra
 });
@@ -89,21 +87,19 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // 健康检查路由
 app.get('/api/health', (req, res) => {
-  res.status(HTTP_STATUS.OK).json({
-    code: RESPONSE_CODES.SUCCESS,
-    message: 'OK',
+  success(res, {
     timestamp: new Date().toISOString(),
     uptime: process.uptime()
-  });
+  }, 'OK');
 });
 
 // 就绪健康检查：确认数据库可访问
 app.get('/api/health/ready', async (req, res) => {
   try {
     await config.pool.query({ sql: 'SELECT 1', timeout: 2000 });
-    res.status(HTTP_STATUS.OK).json({ code: RESPONSE_CODES.SUCCESS, message: 'OK' });
-  } catch (error) {
-    res.status(503).json({ code: 503, message: 'Service Unavailable' });
+    success(res, null, 'OK');
+  } catch (err) {
+    error(res, 'Service Unavailable', RESPONSE_CODES.SERVICE_UNAVAILABLE, HTTP_STATUS.SERVICE_UNAVAILABLE);
   }
 });
 
@@ -138,15 +134,12 @@ app.use('/api/system', docsRoutes);
 app.use((err, req, res, next) => {
   const status = err.status || err.statusCode || 500;
   if (status >= 500) console.error('服务器错误:', err);
-  res.status(status).json({
-    code: status,
-    message: status >= 500 ? '服务器内部错误' : err.message
-  });
+  error(res, status >= 500 ? '服务器内部错误' : err.message, status, status);
 });
 
 // 404 处理
 app.use('*', (req, res) => {
-  res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '接口不存在' });
+  error(res, '接口不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
 });
 
 module.exports = app;

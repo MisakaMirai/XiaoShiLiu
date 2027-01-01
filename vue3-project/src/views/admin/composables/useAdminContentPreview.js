@@ -37,7 +37,7 @@ export function useAdminContentPreview() {
 
   const fetchCommentRow = async (id) => {
     const data = await fetchJson(`${apiConfig.baseURL}/admin/comments?id=${id}`)
-    return data?.data?.[0] || null
+    return data?.list?.[0] || null
   }
 
   const toCommentData = (row, isReply = false, parentRow = null) => ({

@@ -253,9 +253,9 @@ async function runMigration(connection, options = {}) {
       }
 
       if (apply) await connection.commit()
-    } catch (error) {
+    } catch (err) {
       if (apply) await connection.rollback()
-      throw error
+      throw err
     }
 
     if (candidateCount > batchSize) {
@@ -342,8 +342,8 @@ async function main() {
   let options
   try {
     options = parseArgs(process.argv.slice(2))
-  } catch (error) {
-    console.error(error.message)
+  } catch (err) {
+    console.error(err.message)
     printHelp()
     process.exitCode = 1
     return
@@ -361,8 +361,8 @@ async function main() {
   try {
     connection = await pool.getConnection()
     await runMigration(connection, options)
-  } catch (error) {
-    console.error(`\n迁移失败: ${error.message}`)
+  } catch (err) {
+    console.error(`\n迁移失败: ${err.message}`)
     process.exitCode = 1
   } finally {
     if (connection) connection.release()

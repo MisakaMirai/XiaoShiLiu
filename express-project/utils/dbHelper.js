@@ -158,7 +158,7 @@ async function getRecord(table, id, fields = '*') {
  * @param {Array} options.params - 查询参数
  * @param {string} options.orderBy - 排序字段
  * @param {string} options.fields - 查询字段
- * @returns {Promise<Object>} {data: Array, total: number, page: number, limit: number}
+ * @returns {Promise<Object>} {list: Array, pagination: {page, limit, total, pages}}
  */
 async function getRecords(table, options = {}) {
   const {
@@ -185,11 +185,13 @@ async function getRecords(table, options = {}) {
   const [dataResult] = await pool.execute(dataQuery, [...params, String(limit), String(offset)])
 
   return {
-    data: dataResult,
-    total,
-    page,
-    limit,
-    totalPages: Math.ceil(total / limit)
+    list: dataResult,
+    pagination: {
+      page,
+      limit,
+      total,
+      pages: Math.ceil(total / limit)
+    }
   }
 }
 

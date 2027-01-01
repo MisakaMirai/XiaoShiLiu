@@ -78,7 +78,7 @@ test('GET /api/system/docs/:name 返回指定语言的 Markdown 原文', async (
 test('GET /api/system/docs/:name 对未知文档、路径穿越与不支持语言返回 4xx', async () => {
   const missing = await request(app).get('/api/system/docs/not-exist')
   assert.equal(missing.status, 404)
-  assert.deepEqual(missing.body, { code: 404, message: '文档不存在' })
+  assert.deepEqual(missing.body, { code: 404, message: '文档不存在', data: null })
 
   const traversal = await request(app).get(`/api/system/docs/${encodeURIComponent('../../package.json')}`)
   assert.equal(traversal.status, 404)
@@ -86,5 +86,5 @@ test('GET /api/system/docs/:name 对未知文档、路径穿越与不支持语�
 
   const badLang = await request(app).get('/api/system/docs/overview').query({ lang: 'fr' })
   assert.equal(badLang.status, 400)
-  assert.deepEqual(badLang.body, { code: 400, message: '不支持的语言版本' })
+  assert.deepEqual(badLang.body, { code: 400, message: '不支持的语言版本', data: null })
 })

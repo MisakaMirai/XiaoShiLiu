@@ -142,11 +142,8 @@ test('getRecords 返回分页信息并以字符串形式传 LIMIT/OFFSET', async
   })
 
   assert.deepEqual(result, {
-    data: [{ id: 3 }, { id: 4 }],
-    total: 5,
-    page: 2,
-    limit: 2,
-    totalPages: 3
+    list: [{ id: 3 }, { id: 4 }],
+    pagination: { page: 2, limit: 2, total: 5, pages: 3 }
   })
   assert.equal(calls[0].sql, 'SELECT COUNT(*) as total FROM posts WHERE status = ?')
   assert.deepEqual(calls[0].params, [0])
@@ -166,7 +163,10 @@ test('getRecords 使用默认分页与排序', async () => {
   }
 
   const result = await db.getRecords('tags')
-  assert.deepEqual(result, { data: [], total: 0, page: 1, limit: 20, totalPages: 0 })
+  assert.deepEqual(result, {
+    list: [],
+    pagination: { page: 1, limit: 20, total: 0, pages: 0 }
+  })
   assert.equal(calls[0].sql, 'SELECT COUNT(*) as total FROM tags ')
   assert.equal(calls[1].sql, 'SELECT * FROM tags  ORDER BY created_at DESC LIMIT ? OFFSET ?')
   assert.deepEqual(calls[1].params, ['20', '0'])

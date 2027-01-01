@@ -75,7 +75,7 @@ test('getMultipleTableStats 空配置返回空对象', async () => {
   assert.deepEqual(await getMultipleTableStats([]), {})
 })
 
-test('getPaginatedData 返回总数、分页数据与总页数', async () => {
+test('getPaginatedData 返回 list 与统一 pagination', async () => {
   const calls = []
   pool.execute = async (sql, params) => {
     calls.push({ sql, params })
@@ -93,11 +93,13 @@ test('getPaginatedData 返回总数、分页数据与总页数', async () => {
   })
 
   assert.deepEqual(result, {
-    total: 7,
-    data: [{ id: 6 }, { id: 7 }],
-    page: 3,
-    limit: 2,
-    totalPages: 4
+    list: [{ id: 6 }, { id: 7 }],
+    pagination: {
+      page: 3,
+      limit: 2,
+      total: 7,
+      pages: 4
+    }
   })
   assert.equal(calls[0].sql, 'SELECT COUNT(*) as count FROM posts WHERE status = ?')
   assert.deepEqual(calls[0].params, [0])

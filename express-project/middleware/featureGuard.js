@@ -1,5 +1,6 @@
 const { features } = require('../config/config')
 const { HTTP_STATUS, RESPONSE_CODES } = require('../constants')
+const { error } = require('../utils/responseHelper')
 
 /**
  * 功能开关中间件。
@@ -9,10 +10,7 @@ const { HTTP_STATUS, RESPONSE_CODES } = require('../constants')
 function requireFeature(name, message) {
   return (req, res, next) => {
     if (features[name]) return next()
-    return res.status(HTTP_STATUS.FORBIDDEN).json({
-      code: RESPONSE_CODES.FORBIDDEN,
-      message: message || '该功能在当前部署中未启用'
-    })
+    return error(res, message || '该功能在当前部署中未启用', RESPONSE_CODES.FORBIDDEN, HTTP_STATUS.FORBIDDEN)
   }
 }
 

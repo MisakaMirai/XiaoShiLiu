@@ -42,10 +42,10 @@ async function recordAiUsage({
         errorCode ? String(errorCode).slice(0, 64) : null
       ]
     );
-  } catch (error) {
+  } catch (err) {
     if (!warned) {
       warned = true;
-      console.warn('写入 AI 用量日志失败，搜索继续:', error.message);
+      console.warn('写入 AI 用量日志失败，搜索继续:', err.message);
     }
   }
 }

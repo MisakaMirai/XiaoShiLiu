@@ -50,8 +50,8 @@ async function getIPLocation(ip) {
     }
 
     return '未知';
-  } catch (error) {
-    console.error('获取IP属地失败:', error.message);
+  } catch (err) {
+    console.error('获取IP属地失败:', err.message);
     return '未知';
   }
 }

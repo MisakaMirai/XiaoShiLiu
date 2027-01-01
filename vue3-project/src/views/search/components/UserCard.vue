@@ -165,10 +165,10 @@ const userHoverConfig = computed(() => ({
             const { postApi } = await import('@/api/index.js')
             const postsResponse = await postApi.getUserPosts(userId, { page: 1, limit: 3 })
 
-            if (postsResponse && postsResponse.data && postsResponse.data.posts) {
+            if (postsResponse && postsResponse.data && postsResponse.data.list) {
                 // 收集每个笔记的第一张图片作为封面
                 const coverImages = []
-                postsResponse.data.posts.forEach((post) => {
+                postsResponse.data.list.forEach((post) => {
                     // 使用图片数组的第一张作为封面
                     if (post.images && post.images.length > 0) {
                         coverImages.push(post.images[0])

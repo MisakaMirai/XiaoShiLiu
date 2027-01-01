@@ -52,7 +52,7 @@ test('GET /api/stats 数据库异常时返回 500', async () => {
     }
     const res = await request(app).get('/api/stats')
     assert.equal(res.status, 500)
-    assert.deepEqual(res.body, { code: 500, message: '获取统计信息失败' })
+    assert.deepEqual(res.body, { code: 500, message: '获取统计信息失败', data: null })
   } finally {
     restore()
   }

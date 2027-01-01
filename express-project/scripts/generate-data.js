@@ -252,8 +252,8 @@ class DataGenerator {
       const filePath = path.join(__dirname, filename);
       const content = fs.readFileSync(filePath, 'utf8');
       return content.trim().split('\n').filter(link => link.trim());
-    } catch (error) {
-      console.error(`读取文件 ${filename} 失败:`, error);
+    } catch (err) {
+      console.error(`读取文件 ${filename} 失败:`, err);
       return [];
     }
   }
@@ -290,9 +290,9 @@ class DataGenerator {
       try {
         await connection.execute(`TRUNCATE TABLE ${table}`);
         console.log(`     已清空 ${table} 表`);
-      } catch (error) {
-        if (!error.message.includes("doesn't exist")) {
-          console.warn(`   ⚠️ 清空 ${table} 表失败: ${error.message}`);
+      } catch (err) {
+        if (!err.message.includes("doesn't exist")) {
+          console.warn(`   ⚠️ 清空 ${table} 表失败: ${err.message}`);
         }
       }
     }
@@ -1233,8 +1233,8 @@ class DataGenerator {
       console.log(`   会话: ${userSessions.length} 个`);
       console.log(`   分类列表: ${this.categories.join(', ')}`);
 
-    } catch (error) {
-      console.error('生成模拟数据失败:', error);
+    } catch (err) {
+      console.error('生成模拟数据失败:', err);
     } finally {
       if (connection) {
         connection.release();

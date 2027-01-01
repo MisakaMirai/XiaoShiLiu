@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { HTTP_STATUS, RESPONSE_CODES, ERROR_MESSAGES } = require('../constants');
 const { pool } = require('../config/config');
+const { success, error } = require('../utils/responseHelper')
 
 // 获取所有标签（附带各标签下已发布笔记的浏览量总和，供发布页展示热度）
 router.get('/', async (req, res) => {
@@ -19,14 +20,10 @@ router.get('/', async (req, res) => {
     );
 
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: rows
-    });
-  } catch (error) {
-    console.error('获取标签列表失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, rows, 'success');
+  } catch (err) {
+    console.error('获取标签列表失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -84,14 +81,10 @@ router.get('/hot', async (req, res) => {
 
     const data = weightedSample(rows, limit, scoreOf).map(r => ({ id: r.id, name: r.name }));
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data
-    });
-  } catch (error) {
-    console.error('获取热门标签失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, data, 'success')
+  } catch (err) {
+    console.error('获取热门标签失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 

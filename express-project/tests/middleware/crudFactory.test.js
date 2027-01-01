@@ -69,7 +69,7 @@ test('createCrudHandlers.create 校验必填字段，缺字段时不访问数据
 
   assert.equal(called, false)
   assert.equal(res.statusCode, 400)
-  assert.deepEqual(res.body, { code: 400, message: '缺少必填字段: name' })
+  assert.deepEqual(res.body, { code: 400, message: '缺少必填字段: name', data: null })
 })
 
 test('createCrudHandlers.create 检查唯一性、插入记录并调用 afterCreate', async () => {
@@ -107,7 +107,7 @@ test('createCrudHandlers.create 对重复的唯一字段返回 409', async () =>
   await handlers.create({ body: { name: '学习' } }, res)
 
   assert.equal(res.statusCode, 409)
-  assert.deepEqual(res.body, { code: 409, message: 'name已存在' })
+  assert.deepEqual(res.body, { code: 409, message: 'name已存在', data: null })
   assert.equal(calls.length, 1, '冲突时不应执行 INSERT')
 })
 
@@ -125,7 +125,7 @@ test('createCrudHandlers.create 尊重 beforeCreate 的自定义校验结果', a
   await handlers.create({ body: { name: '学习' } }, res)
 
   assert.equal(res.statusCode, 422)
-  assert.deepEqual(res.body, { code: 422, message: '名称不合规' })
+  assert.deepEqual(res.body, { code: 422, message: '名称不合规', data: null })
   assert.equal(calls.length, 1, '自定义校验失败不应执行 INSERT')
 })
 
@@ -152,7 +152,7 @@ test('createCrudHandlers.update 过滤允许字段、排除自身后检查唯一
   await handlers.update(req, res)
 
   assert.equal(res.statusCode, 200)
-  assert.deepEqual(res.body, { code: 200, message: '标签更新成功' })
+  assert.deepEqual(res.body, { code: 200, message: '标签更新成功', data: null })
   assert.equal(calls.length, 3)
   assert.deepEqual(calls[0].params, ['5'])
   assert.deepEqual(calls[1].params, ['新名', '5'])
@@ -172,7 +172,7 @@ test('createCrudHandlers.update 对不存在的记录返回 404 且不更新', a
   await handlers.update({ params: { id: '404' }, body: { name: '新名' } }, res)
 
   assert.equal(res.statusCode, 404)
-  assert.deepEqual(res.body, { code: 404, message: '标签不存在' })
+  assert.deepEqual(res.body, { code: 404, message: '标签不存在', data: null })
   assert.equal(calls.length, 1)
 })
 
@@ -211,7 +211,7 @@ test('createCrudHandlers.deleteMany 拒绝非法 ID 与不存在的记录', asyn
   const invalidRes = createRes()
   await handlers.deleteMany({ body: { ids: [1, 'abc'] } }, invalidRes)
   assert.equal(invalidRes.statusCode, 400)
-  assert.deepEqual(invalidRes.body, { code: 400, message: '无效的标签ID: abc' })
+  assert.deepEqual(invalidRes.body, { code: 400, message: '无效的标签ID: abc', data: null })
 
   stubPool([
     [/^SELECT id FROM tags WHERE id IN \(\?,\?\)$/, [[{ id: 1 }]]]
@@ -219,7 +219,7 @@ test('createCrudHandlers.deleteMany 拒绝非法 ID 与不存在的记录', asyn
   const missingRes = createRes()
   await handlers.deleteMany({ body: { ids: [1, 2] } }, missingRes)
   assert.equal(missingRes.statusCode, 404)
-  assert.deepEqual(missingRes.body, { code: 404, message: '部分标签不存在: 2' })
+  assert.deepEqual(missingRes.body, { code: 404, message: '部分标签不存在: 2', data: null })
 })
 
 test('createCrudHandlers.getList 支持 LIKE 搜索、白名单排序和分页', async () => {
@@ -245,7 +245,10 @@ test('createCrudHandlers.getList 支持 LIKE 搜索、白名单排序和分页',
   assert.deepEqual(res.body, {
     code: 200,
     message: '操作成功',
-    data: { data: [{ id: 1, name: '学习' }], total: 6, page: 2, limit: 5, totalPages: 2 }
+    data: {
+      list: [{ id: 1, name: '学习' }],
+      pagination: { page: 2, limit: 5, total: 6, pages: 2 }
+    }
   })
   assert.equal(calls.length, 2)
   assert.deepEqual(calls[0].params, ['%学%'])
@@ -282,10 +285,10 @@ test('createCrudHandlers 将数据库异常统一转为 500 JSON', async () => {
   await handlers.create({ body: { name: '学习' } }, res)
 
   assert.equal(res.statusCode, 500)
-  assert.deepEqual(res.body, { code: 500, message: '服务器内部错误' })
+  assert.deepEqual(res.body, { code: 500, message: '服务器内部错误', data: null })
 })
 
-test('createAdminListRoute 合并固定查询参数并支持 data 包装或顶层展开', async () => {
+test('createAdminListRoute 合并固定查询参数并用 data 包装列表结果', async () => {
   const received = []
   const config = {
     customQueries: {
@@ -301,28 +304,16 @@ test('createAdminListRoute 合并固定查询参数并支持 data 包装或顶�
     successMessage: '获取成功',
     fixedQuery: { status: 'pending' }
   })({ query: { page: '1' } }, wrappedRes)
-  assert.equal(wrappedRes.statusCode, null)
+  assert.equal(wrappedRes.statusCode, 200)
   assert.deepEqual(wrappedRes.body, {
     code: 200,
     message: '获取成功',
     data: { items: [{ id: 1 }], total: 1 }
   })
   assert.deepEqual(received[0], { page: '1', status: 'pending' })
-
-  const spreadRes = createRes()
-  await createAdminListRoute(config, {
-    successMessage: '列表',
-    spreadData: true
-  })({ query: { page: '2' } }, spreadRes)
-  assert.deepEqual(spreadRes.body, {
-    code: 200,
-    message: '列表',
-    items: [{ id: 1 }],
-    total: 1
-  })
 })
 
-test('createAdminListRoute 捕获异常并按 includeError 控制是否暴露错误详情', async () => {
+test('createAdminListRoute 捕获异常并返回统一 500 响应', async () => {
   console.error = () => {}
   const config = {
     customQueries: {
@@ -332,16 +323,8 @@ test('createAdminListRoute 捕获异常并按 includeError 控制是否暴露错
     }
   }
 
-  const hidden = createRes()
-  await createAdminListRoute(config, { errorMessage: '获取列表失败' })({ query: {} }, hidden)
-  assert.equal(hidden.statusCode, 500)
-  assert.deepEqual(hidden.body, { code: 500, message: '获取列表失败' })
-
-  const exposed = createRes()
-  await createAdminListRoute(config, {
-    errorMessage: '获取列表失败',
-    includeError: true
-  })({ query: {} }, exposed)
-  assert.equal(exposed.statusCode, 500)
-  assert.deepEqual(exposed.body, { code: 500, message: '获取列表失败', error: 'query boom' })
+  const res = createRes()
+  await createAdminListRoute(config, { errorMessage: '获取列表失败' })({ query: {} }, res)
+  assert.equal(res.statusCode, 500)
+  assert.deepEqual(res.body, { code: 500, message: '获取列表失败', data: null })
 })

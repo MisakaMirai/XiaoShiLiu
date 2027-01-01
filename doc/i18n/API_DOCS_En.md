@@ -20,6 +20,10 @@ All API interfaces return JSON format with the following structure:
 }
 ```
 
+`code` is the business code inside the response body; the HTTP status is set separately in the response header. They are passed in pairs and never derived from each other. `data` is always present: `null` when there is no payload, and error responses also carry `data: null`.
+
+Paginated list payloads are always `data: { list: [...], pagination: { page, limit, total, pages } }`, and the page count is always `pagination.pages`; non-paginated list endpoints still return a bare array.
+
 ### Status Code Explanation
 - `200`: Request successful
 - `400`: Request parameter error
@@ -28,6 +32,7 @@ All API interfaces return JSON format with the following structure:
 - `404`: Resource not found
 - `409`: Resource conflict (e.g. email or user ID already taken)
 - `500`: Internal server error
+- `503`: Service temporarily unavailable (e.g. the database is unreachable during a readiness check)
 
 ### Authentication Instructions
 Interfaces that require authentication must carry an access token in the request header:
@@ -471,7 +476,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "users": [
+    "list": [
       {
         "id": 1,
         "user_id": "user001",
@@ -620,7 +625,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "following": [
+    "list": [
       {
         "id": 2,
         "user_id": "user002",
@@ -663,7 +668,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "followers": [
+    "list": [
       {
         "id": 3,
         "user_id": "user003",
@@ -702,7 +707,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "users": [
+    "list": [
       {
         "id": 1,
         "user_id": "user001",
@@ -786,7 +791,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 1,
         "title": "Beautiful Scenery",
@@ -857,7 +862,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 2,
         "title": "Wonderful Moments",
@@ -934,7 +939,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "mutualFollows": [
+    "list": [
       {
         "id": 3,
         "user_id": "user003",
@@ -1154,23 +1159,27 @@ GET /api/auth/check-user-id?user_id=user001
 {
   "code": 200,
   "message": "Successfully obtained",
-  "data": [
-    {
-      "id": 1,
-      "name": "Learning",
-      "category_title": "study",
-      "created_at": "2025-01-01T00:00:00.000Z",
-      "post_count": 15
+  "data": {
+    "list": [
+      {
+        "id": 1,
+        "name": "Learning",
+        "category_title": "study",
+        "created_at": "2025-01-01T00:00:00.000Z",
+        "post_count": 15
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 10,
+      "total": 5,
+      "pages": 1
     }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 5,
-    "totalPages": 1
   }
 }
 ```
+
+The list is under `data.list` and pagination info is under `data.pagination`.
 
 ### 3. Get Single Category (Administrator)
 **API Endpoint**: `GET /api/admin/categories/:id`
@@ -1325,7 +1334,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 1,
         "user_id": 1,
@@ -1383,7 +1392,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 1,
         "user_id": 2,
@@ -1643,7 +1652,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 1,
         "title": "Draft Title",
@@ -1691,7 +1700,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "comments": [
+    "list": [
       {
         "id": 1,
         "content": "This is a normal comment",
@@ -1827,7 +1836,7 @@ GET /api/auth/check-user-id?user_id=user001
   "code": 200,
   "message": "success",
   "data": {
-    "comments": [
+    "list": [
       {
         "id": 2,
         "content": "This is a reply",
@@ -1937,7 +1946,7 @@ The notification system supports the following types:
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 1,
         "type": "comment",
@@ -1978,7 +1987,7 @@ The notification system supports the following types:
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 2,
         "type": "like",
@@ -2020,7 +2029,7 @@ The notification system supports the following types:
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 3,
         "type": "follow",
@@ -2058,7 +2067,7 @@ The notification system supports the following types:
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 4,
         "type": "collection",
@@ -2099,7 +2108,7 @@ The notification system supports the following types:
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 1,
         "type": "comment",
@@ -2545,8 +2554,10 @@ The notification system supports the following types:
 {
   "code": 200,
   "message": "OK",
-  "timestamp": "2025-01-15T10:30:00.000Z",
-  "uptime": 3600.5
+  "data": {
+    "timestamp": "2025-01-15T10:30:00.000Z",
+    "uptime": 3600.5
+  }
 }
 ```
 
@@ -2554,13 +2565,14 @@ The notification system supports the following types:
 **API Endpoint**: `GET /api/health/ready`
 **Authentication Required**: No
 
-Runs `SELECT 1` against MySQL with a `2000ms` query timeout. Returns `200` when the database is available, or `503` when the connection fails or times out. `GET /api/health` keeps its original behavior; `/api/health/ready` additionally verifies database connectivity.
+Runs `SELECT 1` against MySQL with a `2000ms` query timeout. Returns `200` when the database is available, or `503` when the connection fails or times out. `GET /api/health` only returns process health information and does not access the database; `/api/health/ready` additionally verifies database connectivity.
 
 **Success Response Example**:
 ```json
 {
   "code": 200,
-  "message": "OK"
+  "message": "OK",
+  "data": null
 }
 ```
 
@@ -2568,7 +2580,8 @@ Runs `SELECT 1` against MySQL with a `2000ms` query timeout. Returns `200` when 
 ```json
 {
   "code": 503,
-  "message": "Service Unavailable"
+  "message": "Service Unavailable",
+  "data": null
 }
 ```
 
@@ -2600,34 +2613,21 @@ Runs `SELECT 1` against MySQL with a `2000ms` query timeout. Returns `200` when 
     "keyword": "Life",
     "tag": "",
     "type": "all",
-    "data": {
-      "posts": [
-        {
-          "id": 1,
-          "title": "Life Diary",
-          "content": "Today's life is wonderful",
-          "author_id": 1,
-          "author_name": "User 1",
-          "author_avatar": "https://img.example.com/avatar1.jpg",
-          "created_at": "2025-08-30T00:00:00.000Z",
-          "likes_count": 10,
-          "comments_count": 5,
-          "is_liked": false,
-          "is_favorited": false
-        }
-      ],
-      "users": [
-        {
-          "id": 1,
-          "username": "User 1",
-          "nickname": "User 1",
-          "avatar": "https://img.example.com/avatar1.jpg",
-          "bio": "Loving life",
-          "verified": 0,
-          "is_following": false
-        }
-      ]
-    },
+    "list": [
+      {
+        "id": 1,
+        "title": "Life Diary",
+        "content": "Today's life is wonderful",
+        "author_id": 1,
+        "author_name": "User 1",
+        "author_avatar": "https://img.example.com/avatar1.jpg",
+        "created_at": "2025-08-30T00:00:00.000Z",
+        "likes_count": 10,
+        "comments_count": 5,
+        "is_liked": false,
+        "is_favorited": false
+      }
+    ],
     "tagStats": [
       {
         "name": "Life",
@@ -2638,11 +2638,13 @@ Runs `SELECT 1` against MySQL with a `2000ms` query timeout. Returns `200` when 
       "page": 1,
       "limit": 20,
       "total": 100,
-      "totalPages": 5
+      "pages": 5
     }
   }
 }
 ```
+
+For `type=posts` or `videos`, the note list is in `data.posts.list` and pagination is in `data.posts.pagination`. For `type=users`, the user list is in `data.users.list` and pagination is in `data.users.pagination`.
 
 ---
 
@@ -3189,7 +3191,7 @@ Administrator interfaces use JWT authentication:
   "code": 200,
   "message": "success",
   "data": {
-    "audits": [
+    "list": [
       {
         "id": 1,
         "user_id": 1,
@@ -3594,7 +3596,7 @@ Administrator interfaces use JWT authentication:
   "code": 200,
   "message": "success",
   "data": {
-    "data": [
+    "list": [
       {
         "id": 1,
         "reporter_id": 2,
@@ -3615,7 +3617,7 @@ Administrator interfaces use JWT authentication:
       "page": 1,
       "limit": 10,
       "total": 1,
-      "totalPages": 1
+      "pages": 1
     }
   }
 }
@@ -3839,4 +3841,3 @@ example();
 8. **Search Function**: The search function supports fuzzy matching of titles and content.
 9. **Notification System**: Operations such as comments, likes, and follows will automatically generate notifications.
 10. **Data Validation**: When registering, the uniqueness of the user ID and the strength of the password (6-20 characters) will be verified.
-

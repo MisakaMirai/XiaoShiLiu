@@ -36,9 +36,9 @@ async function sendMail(mailOptions) {
     const info = await transporter.sendMail(options);
     console.log('邮件发送成功:', info.messageId);
     return info;
-  } catch (error) {
-    console.error('邮件发送失败:', error);
-    throw error;
+  } catch (err) {
+    console.error('邮件发送失败:', err);
+    throw err;
   }
 }
 

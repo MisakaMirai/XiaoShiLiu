@@ -4,6 +4,7 @@ const { HTTP_STATUS, RESPONSE_CODES, ERROR_MESSAGES } = require('../constants');
 const { pool } = require('../config/config');
 const { authenticateToken } = require('../middleware/auth');
 const NotificationHelper = require('../utils/notificationHelper');
+const { success, error } = require('../utils/responseHelper')
 
 // 收藏/取消收藏笔记
 router.post('/:id', authenticateToken, async (req, res) => {
@@ -14,7 +15,7 @@ router.post('/:id', authenticateToken, async (req, res) => {
     // 验证笔记是否存在
     const [postRows] = await pool.execute('SELECT id FROM posts WHERE id = ?', [postId]);
     if (postRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '笔记不存在' });
+      return error(res, '笔记不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     // 检查是否已经收藏
@@ -34,7 +35,7 @@ router.post('/:id', authenticateToken, async (req, res) => {
       await pool.execute('UPDATE posts SET collect_count = collect_count - 1 WHERE id = ?', [postId.toString()]);
 
       console.log(`取消收藏成功 - 用户ID: ${userId}, 笔记ID: ${postId}`);
-      res.json({ code: RESPONSE_CODES.SUCCESS, message: '取消收藏成功', data: { collected: false } });
+      success(res, { collected: false }, '取消收藏成功');
     } else {
       // 未收藏，执行收藏
       await pool.execute(
@@ -58,11 +59,11 @@ router.post('/:id', authenticateToken, async (req, res) => {
       }
 
       console.log(`收藏成功 - 用户ID: ${userId}, 笔记ID: ${postId}`);
-      res.json({ code: RESPONSE_CODES.SUCCESS, message: '收藏成功', data: { collected: true } });
+      success(res, { collected: true }, '收藏成功');
     }
-  } catch (error) {
-    console.error('笔记收藏操作失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+  } catch (err) {
+    console.error('笔记收藏操作失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -81,17 +82,17 @@ router.delete('/:id', authenticateToken, async (req, res) => {
     );
 
     if (result.affectedRows === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '收藏记录不存在' });
+      return error(res, '收藏记录不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     // 更新笔记收藏数
     await pool.execute('UPDATE posts SET collect_count = collect_count - 1 WHERE id = ?', [postId.toString()]);
 
     console.log(`取消收藏成功 - 用户ID: ${userId}, 笔记ID: ${postId}`);
-    res.json({ code: RESPONSE_CODES.SUCCESS, message: '取消收藏成功', data: { collected: false } });
-  } catch (error) {
-    console.error('取消笔记收藏失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, { collected: false }, '取消收藏成功');
+  } catch (err) {
+    console.error('取消笔记收藏失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 

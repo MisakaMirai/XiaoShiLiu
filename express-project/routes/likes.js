@@ -4,6 +4,7 @@ const { HTTP_STATUS, RESPONSE_CODES, ERROR_MESSAGES } = require('../constants');
 const { pool } = require('../config/config');
 const { authenticateToken } = require('../middleware/auth');
 const NotificationHelper = require('../utils/notificationHelper');
+const { success, error } = require('../utils/responseHelper')
 
 // 点赞/取消点赞
 router.post('/', authenticateToken, async (req, res) => {
@@ -13,12 +14,12 @@ router.post('/', authenticateToken, async (req, res) => {
 
     // 验证参数
     if (!target_type || !target_id) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '缺少必要参数' });
+      return error(res, '缺少必要参数', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // target_type: 1=笔记, 2=评论
     if (![1, 2].includes(parseInt(target_type))) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '无效的目标类型' });
+      return error(res, '无效的目标类型', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 检查是否已经点赞
@@ -50,7 +51,7 @@ router.post('/', authenticateToken, async (req, res) => {
       }
 
       console.log(`取消点赞成功 - 用户ID: ${userId}`);
-      res.json({ code: RESPONSE_CODES.SUCCESS, message: '取消点赞成功', data: { liked: false } });
+      success(res, { liked: false }, '取消点赞成功');
     } else {
       // 未点赞，执行点赞
       await pool.execute(
@@ -110,11 +111,11 @@ router.post('/', authenticateToken, async (req, res) => {
         }
       }
       console.log(`点赞成功 - 用户ID: ${userId}`);
-      res.json({ code: RESPONSE_CODES.SUCCESS, message: '点赞成功', data: { liked: true } });
+      success(res, { liked: true }, '点赞成功');
     }
-  } catch (error) {
-    console.error('点赞操作失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+  } catch (err) {
+    console.error('点赞操作失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -126,12 +127,12 @@ router.delete('/', authenticateToken, async (req, res) => {
 
     // 验证参数
     if (!target_type || !target_id) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '缺少必要参数' });
+      return error(res, '缺少必要参数', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // target_type: 1=笔记, 2=评论
     if (![1, 2].includes(parseInt(target_type))) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '无效的目标类型' });
+      return error(res, '无效的目标类型', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 删除点赞记录
@@ -141,7 +142,7 @@ router.delete('/', authenticateToken, async (req, res) => {
     );
 
     if (result.affectedRows === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '点赞记录不存在' });
+      return error(res, '点赞记录不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     // 更新对应表的点赞数
@@ -160,10 +161,10 @@ router.delete('/', authenticateToken, async (req, res) => {
     }
 
     console.log(`取消点赞成功 - 用户ID: ${userId}`);
-    res.json({ code: RESPONSE_CODES.SUCCESS, message: '取消点赞成功' });
-  } catch (error) {
-    console.error('取消点赞失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, null, '取消点赞成功');
+  } catch (err) {
+    console.error('取消点赞失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 

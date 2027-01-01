@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/config');
+const { HTTP_STATUS, RESPONSE_CODES } = require('../constants');
 const { success, error } = require('../utils/responseHelper');
 
 /**
@@ -81,7 +82,7 @@ router.get('/', async (req, res) => {
     success(res, categories, '获取成功');
   } catch (err) {
     console.error('获取分类列表失败:', err);
-    error(res, '获取分类列表失败');
+    error(res, '获取分类列表失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 module.exports = router;

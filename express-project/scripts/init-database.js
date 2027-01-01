@@ -21,9 +21,9 @@ class DatabaseInitializer {
       console.log('创建数据库...');
       await connection.execute(`CREATE DATABASE IF NOT EXISTS \`${config.database.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
       console.log(`数据库 ${config.database.database} 创建成功`);
-    } catch (error) {
-      console.error('创建数据库失败:', error.message);
-      throw error;
+    } catch (err) {
+      console.error('创建数据库失败:', err.message);
+      throw err;
     } finally {
       await connection.end();
     }
@@ -113,9 +113,9 @@ class DatabaseInitializer {
 
       console.log('所有数据表创建完成!');
 
-    } catch (error) {
-      console.error('创建数据表失败:', error.message);
-      throw error;
+    } catch (err) {
+      console.error('创建数据表失败:', err.message);
+      throw err;
     } finally {
       if (connection) {
         connection.release();
@@ -736,9 +736,9 @@ class DatabaseInitializer {
       `;
 
       await connection.execute(adminSql);
-    } catch (error) {
-      console.error('插入默认管理员账户失败:', error.message);
-      throw error;
+    } catch (err) {
+      console.error('插入默认管理员账户失败:', err.message);
+      throw err;
     } finally {
       if (connection) {
         connection.release();
@@ -766,10 +766,10 @@ class DatabaseInitializer {
       console.log('排序规则: utf8mb4_unicode_ci');
       console.log('存储引擎: InnoDB');
 
-    } catch (error) {
+    } catch (err) {
       console.error('\n=== 数据库初始化失败 ===');
-      console.error('错误信息:', error.message);
-      throw error;
+      console.error('错误信息:', err.message);
+      throw err;
     }
   }
 }

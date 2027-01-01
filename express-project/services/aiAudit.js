@@ -354,17 +354,17 @@ async function evaluateContent({ targetType, targetId, reportId = null, source =
       });
 
       return saved;
-    } catch (error) {
-      await saveError({ targetType, targetId, reportId, source, model: cfg.model, error });
+    } catch (err) {
+      await saveError({ targetType, targetId, reportId, source, model: cfg.model, error: err });
       await recordAiUsage({
         taskType: 'audit',
         provider: 'opencode',
         model: cfg.model,
         postId: loaded.postId,
         status: 1,
-        errorCode: String(error.message || 'AI_AUDIT_FAILED').slice(0, 64)
+        errorCode: String(err.message || 'AI_AUDIT_FAILED').slice(0, 64)
       });
-      throw error;
+      throw err;
     }
   })().finally(() => {
     inFlight.delete(key);

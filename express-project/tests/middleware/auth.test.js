@@ -86,7 +86,7 @@ test('authenticateToken 缺少 Authorization 时返回 401 且不查询数据库
   })
 
   assert.equal(res.statusCode, 401)
-  assert.deepEqual(res.body, { code: 401, message: '访问令牌缺失' })
+  assert.deepEqual(res.body, { code: 401, message: '访问令牌缺失', data: null })
   assert.equal(nextCalled, false)
   assert.equal(calls.length, 0)
 })
@@ -106,7 +106,7 @@ test('authenticateToken 忽略非 Bearer 方案与无效令牌', async () => {
     nextCalled = true
   })
   assert.equal(badRes.statusCode, 401)
-  assert.deepEqual(badRes.body, { code: 401, message: '无效的访问令牌' })
+  assert.deepEqual(badRes.body, { code: 401, message: '无效的访问令牌', data: null })
   assert.equal(nextCalled, false)
 })
 
@@ -119,7 +119,7 @@ test('authenticateToken 普通用户令牌：用户不存在或已禁用', async
   await authenticateToken(req, res, () => {})
 
   assert.equal(res.statusCode, 401)
-  assert.deepEqual(res.body, { code: 401, message: '用户不存在或已被禁用' })
+  assert.deepEqual(res.body, { code: 401, message: '用户不存在或已被禁用', data: null })
   assert.equal(calls.length, 1)
   assert.match(calls[0].sql, /FROM users WHERE id = \? AND is_active = 1/)
   assert.deepEqual(calls[0].params, [USER_ROW.id])
@@ -134,7 +134,7 @@ test('authenticateToken 普通用户令牌：会话失效时拒绝', async () =>
   await authenticateToken(req, res, () => {})
 
   assert.equal(res.statusCode, 401)
-  assert.deepEqual(res.body, { code: 401, message: '会话已过期，请重新登录' })
+  assert.deepEqual(res.body, { code: 401, message: '会话已过期，请重新登录', data: null })
   assert.equal(req.user, undefined)
 })
 
@@ -165,13 +165,13 @@ test('authenticateToken 管理员令牌：管理员不存在或会话失效时�
   const missingRes = createRes()
   await authenticateToken(createReq(`Bearer ${token}`), missingRes, () => {})
   assert.equal(missingRes.statusCode, 401)
-  assert.deepEqual(missingRes.body, { code: 401, message: '管理员不存在' })
+  assert.deepEqual(missingRes.body, { code: 401, message: '管理员不存在', data: null })
 
   stubQueries([[ADMIN_ROW], []])
   const expiredRes = createRes()
   await authenticateToken(createReq(`Bearer ${token}`), expiredRes, () => {})
   assert.equal(expiredRes.statusCode, 401)
-  assert.deepEqual(expiredRes.body, { code: 401, message: '会话已过期，请重新登录' })
+  assert.deepEqual(expiredRes.body, { code: 401, message: '会话已过期，请重新登录', data: null })
 })
 
 test('authenticateToken 管理员令牌：验证 admin/admin_sessions 并挂载 admin 身份', async () => {
@@ -202,7 +202,7 @@ test('authenticateToken 数据库异常时统一返回 401 无效令牌', async 
 
   await authenticateToken(req, res, () => {})
   assert.equal(res.statusCode, 401)
-  assert.deepEqual(res.body, { code: 401, message: '无效的访问令牌' })
+  assert.deepEqual(res.body, { code: 401, message: '无效的访问令牌', data: null })
 })
 
 test('adminAuth 在普通用户通过认证后返回 403', async () => {
@@ -217,7 +217,7 @@ test('adminAuth 在普通用户通过认证后返回 403', async () => {
   await waitForAuth()
 
   assert.equal(res.statusCode, 403)
-  assert.deepEqual(res.body, { code: 403, message: '权限不足，需要管理员权限' })
+  assert.deepEqual(res.body, { code: 403, message: '权限不足，需要管理员权限', data: null })
   assert.equal(nextCount, 0)
   assert.equal(req.user.id, USER_ROW.id)
 })

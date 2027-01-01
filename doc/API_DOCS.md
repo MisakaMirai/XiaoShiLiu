@@ -20,6 +20,10 @@
 }
 ```
 
+`code` 是响应体业务码，HTTP 状态码在响应头中单独设置，两者成对传入、互不推导。`data` 恒定存在：没有返回数据时为 `null`，错误响应同样携带 `data: null`。
+
+分页列表的载荷统一为 `data: { list: [...], pagination: { page, limit, total, pages } }`；页数一律用 `pagination.pages`。不分页的列表接口仍直接返回数组。
+
 ### 状态码说明
 - `200`: 请求成功
 - `400`: 请求参数错误
@@ -28,6 +32,7 @@
 - `404`: 资源不存在
 - `409`: 资源冲突（如邮箱、用户ID已被占用）
 - `500`: 服务器内部错误
+- `503`: 服务暂不可用（如就绪检查中数据库不可访问）
 
 ### 认证说明
 需要认证的接口在请求头中携带访问令牌：
@@ -720,7 +725,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "users": [
+    "list": [
       {
         "id": 1,
         "user_id": "user001",
@@ -872,7 +877,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "following": [
+    "list": [
       {
         "id": 2,
         "user_id": "user002",
@@ -916,7 +921,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "followers": [
+    "list": [
       {
         "id": 3,
         "user_id": "user003",
@@ -956,7 +961,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "users": [
+    "list": [
       {
         "id": 1,
         "user_id": "user001",
@@ -1042,7 +1047,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 1,
         "title": "美丽的风景",
@@ -1114,7 +1119,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 2,
         "title": "精彩的瞬间",
@@ -1192,7 +1197,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "mutualFollows": [
+    "list": [
       {
         "id": 3,
         "user_id": "user003",
@@ -1414,23 +1419,27 @@ Content-Type: application/json
 {
   "code": 200,
   "message": "获取成功",
-  "data": [
-    {
-      "id": 1,
-      "name": "学习",
-      "category_title": "study",
-      "created_at": "2025-01-01T00:00:00.000Z",
-      "post_count": 15
+  "data": {
+    "list": [
+      {
+        "id": 1,
+        "name": "学习",
+        "category_title": "study",
+        "created_at": "2025-01-01T00:00:00.000Z",
+        "post_count": 15
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 10,
+      "total": 5,
+      "pages": 1
     }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 5,
-    "totalPages": 1
   }
 }
 ```
+
+列表位于 `data.list`，分页信息位于 `data.pagination`。
 
 ### 3. 获取单个分类（管理员）
 **接口地址**: `GET /api/admin/categories/:id`
@@ -1585,7 +1594,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 1,
         "user_id": 1,
@@ -1643,7 +1652,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 1,
         "user_id": 2,
@@ -1911,7 +1920,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "posts": [
+    "list": [
       {
         "id": 1,
         "title": "草稿标题",
@@ -1959,7 +1968,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "comments": [
+    "list": [
       {
         "id": 1,
         "content": "这是一条普通评论",
@@ -2095,7 +2104,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "comments": [
+    "list": [
       {
         "id": 2,
         "content": "这是一条回复",
@@ -2205,7 +2214,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 1,
         "type": "comment",
@@ -2247,7 +2256,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 2,
         "type": "like",
@@ -2289,7 +2298,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 3,
         "type": "follow",
@@ -2327,7 +2336,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 4,
         "type": "collection",
@@ -2368,7 +2377,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "notifications": [
+    "list": [
       {
         "id": 1,
         "type": "comment",
@@ -2814,8 +2823,10 @@ Content-Type: application/json
 {
   "code": 200,
   "message": "OK",
-  "timestamp": "2025-01-15T10:30:00.000Z",
-  "uptime": 3600.5
+  "data": {
+    "timestamp": "2025-01-15T10:30:00.000Z",
+    "uptime": 3600.5
+  }
 }
 ```
 
@@ -2823,13 +2834,14 @@ Content-Type: application/json
 **接口地址**: `GET /api/health/ready`
 **需要认证**: 否
 
-对 MySQL 执行 `SELECT 1`，查询超时时间为 `2000ms`。数据库可用返回 `200`，连接失败或超时返回 `503`。`GET /api/health` 保持原行为；`/api/health/ready` 额外验证数据库连通性。
+对 MySQL 执行 `SELECT 1`，查询超时时间为 `2000ms`。数据库可用返回 `200`，连接失败或超时返回 `503`。`GET /api/health` 只返回进程健康信息，不访问数据库；`/api/health/ready` 额外验证数据库连通性。
 
 **成功响应示例**:
 ```json
 {
   "code": 200,
-  "message": "OK"
+  "message": "OK",
+  "data": null
 }
 ```
 
@@ -2837,7 +2849,8 @@ Content-Type: application/json
 ```json
 {
   "code": 503,
-  "message": "Service Unavailable"
+  "message": "Service Unavailable",
+  "data": null
 }
 ```
 
@@ -2869,34 +2882,21 @@ Content-Type: application/json
     "keyword": "生活",
     "tag": "",
     "type": "all",
-    "data": {
-      "posts": [
-        {
-          "id": 1,
-          "title": "生活小记",
-          "content": "今天的生活很美好",
-          "author_id": 1,
-          "author_name": "用户1",
-          "author_avatar": "https://img.example.com/avatar1.jpg",
-          "created_at": "2025-08-30T00:00:00.000Z",
-          "likes_count": 10,
-          "comments_count": 5,
-          "is_liked": false,
-          "is_favorited": false
-        }
-      ],
-      "users": [
-        {
-          "id": 1,
-          "username": "用户1",
-          "nickname": "用户1",
-          "avatar": "https://img.example.com/avatar1.jpg",
-          "bio": "热爱生活",
-          "verified": 0,
-          "is_following": false
-        }
-      ]
-    },
+    "list": [
+      {
+        "id": 1,
+        "title": "生活小记",
+        "content": "今天的生活很美好",
+        "author_id": 1,
+        "author_name": "用户1",
+        "author_avatar": "https://img.example.com/avatar1.jpg",
+        "created_at": "2025-08-30T00:00:00.000Z",
+        "likes_count": 10,
+        "comments_count": 5,
+        "is_liked": false,
+        "is_favorited": false
+      }
+    ],
     "tagStats": [
       {
         "name": "生活",
@@ -2907,11 +2907,13 @@ Content-Type: application/json
       "page": 1,
       "limit": 20,
       "total": 100,
-      "totalPages": 5
+      "pages": 5
     }
   }
 }
 ```
+
+`type=posts` 或 `videos` 时，笔记列表位于 `data.posts.list`，分页位于 `data.posts.pagination`；`type=users` 时，用户列表位于 `data.users.list`，分页位于 `data.users.pagination`。
 
 ---
 
@@ -3472,7 +3474,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "audits": [
+    "list": [
       {
         "id": 1,
         "user_id": 1,
@@ -3876,7 +3878,7 @@ Content-Type: application/json
   "code": 200,
   "message": "success",
   "data": {
-    "data": [
+    "list": [
       {
         "id": 1,
         "reporter_id": 2,
@@ -3897,7 +3899,7 @@ Content-Type: application/json
       "page": 1,
       "limit": 10,
       "total": 1,
-      "totalPages": 1
+      "pages": 1
     }
   }
 }
@@ -4120,4 +4122,3 @@ example();
 8. **搜索功能**: 搜索功能支持标题和内容的模糊匹配
 9. **通知系统**: 评论、点赞、关注等操作会自动生成通知
 10. **数据验证**: 用户注册时会验证用户ID唯一性和密码强度（6-20位）
-

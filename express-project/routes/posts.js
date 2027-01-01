@@ -10,6 +10,7 @@ const {
 } = require('../utils/recommendFeed');
 const { enqueueImageDescriptions, clearImageDescriptionJobs } = require('../services/imageDescriptionJobs');
 const { markPostIndexDirty } = require('../services/indexJobs');
+const { success, error } = require('../utils/responseHelper')
 
 // 笔记状态：0-已发布（审核通过）、1-草稿、2-待审核、3-未过审
 // 发布侧接口只能写 1/2，0/3 只由管理端审核接口写入，客户端请求体中的 status 一律忽略
@@ -252,25 +253,21 @@ router.get('/', optionalAuth, async (req, res) => {
       total = countResult[0].total;
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        posts: rows,
-        // 推荐流的随机种子：前端翻页时原样带回，序列不变所以不会重复；
-        // 不带 seed 请求第一页 = 重新洗牌，所以"刷新"就能换一批
-        ...(recommendSeed ? { seed: recommendSeed } : {}),
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      // 推荐流的随机种子：前端翻页时原样带回，序列不变所以不会重复；
+      // 不带 seed 请求第一页 = 重新洗牌，所以"刷新"就能换一批
+      ...(recommendSeed ? { seed: recommendSeed } : {}),
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取笔记列表失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取笔记列表失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -374,22 +371,18 @@ router.get('/drafts', authenticateToken, async (req, res) => {
     const total = countResult[0].total;
     const pages = Math.ceil(total / limit);
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        posts: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages
       }
-    });
-  } catch (error) {
-    console.error('获取草稿列表失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取草稿列表失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -408,14 +401,10 @@ router.get('/following', authenticateToken, async (req, res) => {
     );
 
     if (follows.length === 0) {
-      return res.json({
-        code: RESPONSE_CODES.SUCCESS,
-        message: 'success',
-        data: {
-          posts: [],
-          pagination: { page, limit, total: 0, pages: 0 }
-        }
-      });
+      return success(res, {
+        list: [],
+        pagination: { page, limit, total: 0, pages: 0 }
+      }, 'success');
     }
 
     const followingIds = follows.map(f => f.following_id);
@@ -494,17 +483,13 @@ router.get('/following', authenticateToken, async (req, res) => {
     const total = countResult[0].total;
     const pages = Math.ceil(total / limit);
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        posts: rows,
-        pagination: { page, limit, total, pages }
-      }
-    });
-  } catch (error) {
-    console.error('获取关注笔记失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, {
+      list: rows,
+      pagination: { page, limit, total, pages }
+    }, 'success');
+  } catch (err) {
+    console.error('获取关注笔记失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -526,7 +511,7 @@ router.get('/:id', optionalAuth, async (req, res) => {
     );
 
     if (rows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '笔记不存在' });
+      return error(res, '笔记不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     const post = rows[0];
@@ -537,7 +522,7 @@ router.get('/:id', optionalAuth, async (req, res) => {
     if (post.status !== 0) {
       // 未发布的笔记，检查是否是作者本人
       if (!currentUserId || currentUserId !== post.user_id) {
-        return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '笔记不存在' });
+        return error(res, '笔记不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
       }
     }
 
@@ -592,14 +577,10 @@ router.get('/:id', optionalAuth, async (req, res) => {
     }
 
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: post
-    });
-  } catch (error) {
-    console.error('获取笔记详情失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, post, 'success');
+  } catch (err) {
+    console.error('获取笔记详情失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -625,7 +606,7 @@ router.post('/', authenticateToken, async (req, res) => {
     // 发布（待审核）时要求标题和内容
     if (!title || !content) {
       console.log('验证失败: 标题或内容为空');
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '发布时标题和内容不能为空' });
+      return error(res, '发布时标题和内容不能为空', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 对内容进行安全过滤，防止XSS攻击
@@ -634,7 +615,7 @@ router.post('/', authenticateToken, async (req, res) => {
     // 验证发布类型
     if (postType !== 1 && postType !== 2) {
       console.log('验证失败: 无效的发布类型');
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '无效的发布类型' });
+      return error(res, '无效的发布类型', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 插入笔记
@@ -709,8 +690,8 @@ router.post('/', authenticateToken, async (req, res) => {
           } else {
             console.log('视频封面提取失败:', thumbnailResult.error);
           }
-        } catch (error) {
-          console.error('处理视频封面失败:', error);
+        } catch (err) {
+          console.error('处理视频封面失败:', err);
         }
       }
 
@@ -756,18 +737,14 @@ router.post('/', authenticateToken, async (req, res) => {
         [3, postId, 0]
       );
       console.log(`审核记录创建成功 - 笔记ID: ${postId}`);
-    } catch (error) {
-      console.error('创建审核记录失败:', error);
+    } catch (err) {
+      console.error('创建审核记录失败:', err);
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '发布成功',
-      data: { id: postId }
-    });
-  } catch (error) {
-    console.error('创建笔记失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, { id: postId }, '发布成功');
+  } catch (err) {
+    console.error('创建笔记失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -793,7 +770,7 @@ router.post('/drafts', authenticateToken, async (req, res) => {
     // 验证必填字段：发布（待审核）时要求标题和内容，草稿不强制要求
     if (status !== POST_STATUS_DRAFT && (!title || !content)) {
       console.log('验证失败: 标题或内容为空');
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '发布时标题和内容不能为空' });
+      return error(res, '发布时标题和内容不能为空', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 对内容进行安全过滤，防止XSS攻击
@@ -802,7 +779,7 @@ router.post('/drafts', authenticateToken, async (req, res) => {
     // 验证发布类型
     if (postType !== 1 && postType !== 2) {
       console.log('验证失败: 无效的发布类型');
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '无效的发布类型' });
+      return error(res, '无效的发布类型', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 插入笔记
@@ -859,8 +836,8 @@ router.post('/drafts', authenticateToken, async (req, res) => {
           } else {
             console.log('视频封面提取失败:', thumbnailResult.error);
           }
-        } catch (error) {
-          console.error('处理视频封面失败:', error);
+        } catch (err) {
+          console.error('处理视频封面失败:', err);
         }
       }
 
@@ -907,19 +884,15 @@ router.post('/drafts', authenticateToken, async (req, res) => {
           [3, postId, 0]
         );
         console.log(`审核记录创建成功 - 笔记ID: ${postId}`);
-      } catch (error) {
-        console.error('创建审核记录失败:', error);
+      } catch (err) {
+        console.error('创建审核记录失败:', err);
       }
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '发布成功',
-      data: { id: postId }
-    });
-  } catch (error) {
-    console.error('创建笔记失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, { id: postId }, '发布成功');
+  } catch (err) {
+    console.error('创建笔记失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -938,11 +911,11 @@ router.get('/:id/comments', optionalAuth, async (req, res) => {
     // 验证笔记是否存在，且非公开笔记的评论仅作者本人可读取
     const [postRows] = await pool.execute('SELECT id, status, user_id FROM posts WHERE id = ?', [postId.toString()]);
     if (postRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '笔记不存在' });
+      return error(res, '笔记不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
     // 非公开笔记统一返回不存在，避免泄露其存在性
     if (postRows[0].status !== 0 && postRows[0].user_id !== currentUserId) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '笔记不存在' });
+      return error(res, '笔记不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     // 获取顶级评论（parent_id为NULL）：他人只看已过审，本人可看自己的待审/未过审
@@ -1010,22 +983,18 @@ router.get('/:id/comments', optionalAuth, async (req, res) => {
     const total = countResult[0].total;
 
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        comments: rows,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
+    success(res, {
+      list: rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
-    });
-  } catch (error) {
-    console.error('获取笔记评论列表失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    }, 'success');
+  } catch (err) {
+    console.error('获取笔记评论列表失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -1046,11 +1015,11 @@ router.put('/:id', authenticateToken, async (req, res) => {
     );
 
     if (postRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '笔记不存在' });
+      return error(res, '笔记不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     if (postRows[0].user_id !== userId) {
-      return res.status(HTTP_STATUS.FORBIDDEN).json({ code: RESPONSE_CODES.FORBIDDEN, message: '无权限修改此笔记' });
+      return error(res, '无权限修改此笔记', RESPONSE_CODES.FORBIDDEN, HTTP_STATUS.FORBIDDEN);
     }
 
     const existingPost = postRows[0];
@@ -1062,7 +1031,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
     // 验证必填字段：合并缺省字段后，发布侧更新仍要求标题、内容和分类不能为空
     if (!nextTitle || !nextContent || !nextCategoryId) {
       console.log('验证失败 - 必填字段缺失:', { title: nextTitle, content: nextContent, category_id: nextCategoryId });
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ code: RESPONSE_CODES.VALIDATION_ERROR, message: '发布时标题、内容和分类不能为空' });
+      return error(res, '发布时标题、内容和分类不能为空', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
     }
 
     // 更新前的状态：已发布内容编辑后转入待审核，旧索引需要失效
@@ -1261,14 +1230,10 @@ router.put('/:id', authenticateToken, async (req, res) => {
       await markPostIndexDirty(postId)
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '更新成功',
-      data: { id: postId }
-    });
-  } catch (error) {
-    console.error('更新笔记失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, { id: postId }, '更新成功');
+  } catch (err) {
+    console.error('更新笔记失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -1287,11 +1252,11 @@ router.put('/drafts/:id', authenticateToken, async (req, res) => {
     );
 
     if (postRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '笔记不存在' });
+      return error(res, '笔记不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     if (postRows[0].user_id !== userId) {
-      return res.status(HTTP_STATUS.FORBIDDEN).json({ code: RESPONSE_CODES.FORBIDDEN, message: '无权限修改此笔记' });
+      return error(res, '无权限修改此笔记', RESPONSE_CODES.FORBIDDEN, HTTP_STATUS.FORBIDDEN);
     }
 
     const existingPost = postRows[0];
@@ -1470,14 +1435,10 @@ router.put('/drafts/:id', authenticateToken, async (req, res) => {
       await markPostIndexDirty(postId)
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '更新成功',
-      data: { id: postId }
-    });
-  } catch (error) {
-    console.error('更新笔记失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, { id: postId }, '更新成功');
+  } catch (err) {
+    console.error('更新笔记失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -1494,11 +1455,11 @@ router.delete('/:id', authenticateToken, async (req, res) => {
     );
 
     if (postRows.length === 0) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({ code: RESPONSE_CODES.NOT_FOUND, message: '笔记不存在' });
+      return error(res, '笔记不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     if (postRows[0].user_id !== userId) {
-      return res.status(HTTP_STATUS.FORBIDDEN).json({ code: RESPONSE_CODES.FORBIDDEN, message: '无权限删除此笔记' });
+      return error(res, '无权限删除此笔记', RESPONSE_CODES.FORBIDDEN, HTTP_STATUS.FORBIDDEN);
     }
 
     // 获取笔记关联的标签，减少标签使用次数
@@ -1543,13 +1504,10 @@ router.delete('/:id', authenticateToken, async (req, res) => {
 
     console.log(`删除笔记成功 - 用户ID: ${userId}, 笔记ID: ${postId}`);
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: '删除成功'
-    });
-  } catch (error) {
-    console.error('删除笔记失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, null, '删除成功');
+  } catch (err) {
+    console.error('删除笔记失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 

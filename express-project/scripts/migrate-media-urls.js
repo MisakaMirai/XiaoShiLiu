@@ -211,8 +211,8 @@ function hashFile(filePath) {
 async function moveFile(source, target) {
   try {
     await fs.promises.rename(source, target)
-  } catch (error) {
-    if (error.code !== 'EXDEV') throw error
+  } catch (err) {
+    if (err.code !== 'EXDEV') throw err
     // 跨设备（例如 uploads 挂了独立磁盘）时退化为复制 + 删除
     await fs.promises.copyFile(source, target)
     await fs.promises.unlink(source)
@@ -229,9 +229,9 @@ async function collectLegacyFiles(root, kinds = LEGACY_KINDS) {
     let entries
     try {
       entries = await fs.promises.readdir(dir, { withFileTypes: true })
-    } catch (error) {
-      if (error.code === 'ENOENT') continue
-      throw error
+    } catch (err) {
+      if (err.code === 'ENOENT') continue
+      throw err
     }
 
     for (const entry of entries) {
@@ -260,8 +260,8 @@ async function planFileMigrations(root, files, options = {}) {
     try {
       hash = await hashFile(file.filePath)
       header = await readFileHeader(file.filePath)
-    } catch (error) {
-      skipped.push({ ...file, reason: `读取失败: ${error.message}` })
+    } catch (err) {
+      skipped.push({ ...file, reason: `读取失败: ${err.message}` })
       continue
     }
 
@@ -305,8 +305,8 @@ async function applyFileMigrations(operations, options = {}) {
     let targetSize = null
     try {
       targetSize = (await fs.promises.stat(operation.targetPath)).size
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err
     }
 
     if (targetSize !== null) {
@@ -452,9 +452,9 @@ async function migrateColumn(connection, { table, column, batchSize, apply, inde
         stats[key].updated += 1
       }
       if (apply) await connection.commit()
-    } catch (error) {
+    } catch (err) {
       if (apply) await connection.rollback()
-      throw error
+      throw err
     }
 
     lastId = rows[rows.length - 1].id
@@ -693,8 +693,8 @@ async function runMigration(options)
     try {
       saveManifest(manifestPath, manifestEntries)
       log(`  已更新迁移清单: ${manifestPath}`)
-    } catch (error) {
-      log(`  警告：写入迁移清单失败（不影响本次迁移）: ${error.message}`)
+    } catch (err) {
+      log(`  警告：写入迁移清单失败（不影响本次迁移）: ${err.message}`)
     }
   }
 
@@ -772,8 +772,8 @@ async function main() {
   let options
   try {
     options = parseArgs(process.argv.slice(2))
-  } catch (error) {
-    console.error(error.message)
+  } catch (err) {
+    console.error(err.message)
     printHelp()
     process.exitCode = 1
     return
@@ -787,8 +787,8 @@ async function main() {
   try {
     const summary = await runMigration(options)
     if (options.strict && summary.unresolved.length > 0) process.exitCode = 2
-  } catch (error) {
-    console.error(`\n迁移失败: ${error.message}`)
+  } catch (err) {
+    console.error(`\n迁移失败: ${err.message}`)
     process.exitCode = 1
   }
 }

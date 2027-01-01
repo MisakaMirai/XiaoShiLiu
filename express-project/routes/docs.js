@@ -6,6 +6,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const { HTTP_STATUS, RESPONSE_CODES } = require('../constants');
+const { success, error } = require('../utils/responseHelper')
 
 const router = express.Router();
 
@@ -83,17 +84,10 @@ router.get('/docs', (req, res) => {
     });
 
     res.set('Cache-Control', 'no-store');
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: { items }
-    });
-  } catch (error) {
-    console.error('读取文档清单失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '读取文档清单失败'
-    });
+    success(res, { items }, 'success');
+  } catch (err) {
+    console.error('读取文档清单失败:', err);
+    error(res, '读取文档清单失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -102,47 +96,31 @@ router.get('/docs', (req, res) => {
 router.get('/docs/:name', (req, res) => {
   const docItem = DOC_ITEMS.find((item) => item.name === req.params.name);
   if (!docItem) {
-    return res.status(HTTP_STATUS.NOT_FOUND).json({
-      code: RESPONSE_CODES.NOT_FOUND,
-      message: '文档不存在'
-    });
+    return error(res, '文档不存在', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
   }
 
   const lang = req.query.lang || DEFAULT_LANG;
   if (!Object.prototype.hasOwnProperty.call(LANG_SUFFIX, lang)) {
-    return res.status(HTTP_STATUS.BAD_REQUEST).json({
-      code: RESPONSE_CODES.VALIDATION_ERROR,
-      message: '不支持的语言版本'
-    });
+    return error(res, '不支持的语言版本', RESPONSE_CODES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST);
   }
 
   try {
     const doc = readDoc(docItem, lang);
     if (!doc) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        code: RESPONSE_CODES.NOT_FOUND,
-        message: '该文档暂无此语言版本'
-      });
+      return error(res, '该文档暂无此语言版本', RESPONSE_CODES.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
     }
 
     res.set('Cache-Control', 'no-store');
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        name: docItem.name,
-        title: titleOf(docItem, lang),
-        lang,
-        content: doc.content,
-        updatedAt: doc.updatedAt
-      }
-    });
-  } catch (error) {
-    console.error('读取文档失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
-      code: RESPONSE_CODES.ERROR,
-      message: '读取文档失败'
-    });
+    success(res, {
+      name: docItem.name,
+      title: titleOf(docItem, lang),
+      lang,
+      content: doc.content,
+      updatedAt: doc.updatedAt
+    }, 'success');
+  } catch (err) {
+    console.error('读取文档失败:', err);
+    error(res, '读取文档失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 

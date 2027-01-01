@@ -6,6 +6,7 @@ const { optionalAuth } = require('../middleware/auth');
 const { getSuggestions } = require('../utils/searchSuggest');
 const { searchSemantic } = require('../services/semanticSearch');
 const { normalizeSearchKeyword } = require('../utils/searchQuery');
+const { success, error } = require('../utils/responseHelper')
 
 // 搜索（通用搜索接口）
 router.get('/', optionalAuth, async (req, res) => {
@@ -30,23 +31,19 @@ router.get('/', optionalAuth, async (req, res) => {
 
     // 如果既没有关键词也没有标签，返回空结果
     if (!keyword.trim() && !tag.trim()) {
-      return res.json({
-        code: RESPONSE_CODES.SUCCESS,
-        message: 'success',
-        data: {
-          keyword,
-          tag,
-          type,
-          data: [],
-          tagStats: [],
-          pagination: {
-            page,
-            limit,
-            total: 0,
-            pages: 0
-          }
+      return success(res, {
+        keyword,
+        tag,
+        type,
+        list: [],
+        tagStats: [],
+        pagination: {
+          page,
+          limit,
+          total: 0,
+          pages: 0
         }
-      });
+      }, 'success');
     }
 
     let result = {};
@@ -63,14 +60,10 @@ router.get('/', optionalAuth, async (req, res) => {
         currentUserId
       });
       if (semanticResult) {
-        return res.json({
-          code: RESPONSE_CODES.SUCCESS,
-          message: 'success',
-          data: semanticResult
-        });
+        return success(res, semanticResult, 'success');
       }
-    } catch (error) {
-      console.warn('混合检索失败，回退关键词搜索:', error.message);
+    } catch (err) {
+      console.warn('混合检索失败，回退关键词搜索:', err.message);
     }
 
     // all、posts、videos都返回笔记内容，但根据type过滤不同类型
@@ -283,7 +276,7 @@ router.get('/', optionalAuth, async (req, res) => {
       // all模式直接返回数据，posts模式和videos模式返回posts结构
       if (type === 'all') {
         result = {
-          data: postRows,
+          list: postRows,
           tagStats: tagStats,
           pagination: {
             page,
@@ -294,7 +287,7 @@ router.get('/', optionalAuth, async (req, res) => {
         };
       } else if (type === 'posts' || type === 'videos') {
         result.posts = {
-          data: postRows,
+          list: postRows,
           tagStats: tagStats,
           pagination: {
             page,
@@ -374,7 +367,7 @@ router.get('/', optionalAuth, async (req, res) => {
       );
 
       result.users = {
-        data: userRows,
+        list: userRows,
         pagination: {
           page,
           limit,
@@ -384,19 +377,15 @@ router.get('/', optionalAuth, async (req, res) => {
       };
     }
 
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: {
-        keyword,
-        tag,
-        type: type, // 确保返回正确的type值
-        ...result
-      }
-    });
-  } catch (error) {
-    console.error('搜索失败:', error);
-    res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({ code: RESPONSE_CODES.ERROR, message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR });
+    success(res, {
+      keyword,
+      tag,
+      type: type, // 确保返回正确的type值
+      ...result
+    }, 'success');
+  } catch (err) {
+    console.error('搜索失败:', err);
+    error(res, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
@@ -404,18 +393,10 @@ router.get('/', optionalAuth, async (req, res) => {
 router.get('/suggest', (req, res) => {
   try {
     const data = getSuggestions(req.query.q, req.query.limit);
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data
-    });
-  } catch (error) {
-    console.error('搜索联想失败:', error);
-    res.json({
-      code: RESPONSE_CODES.SUCCESS,
-      message: 'success',
-      data: { tags: [], posts: [], users: [] }
-    });
+    success(res, data, 'success')
+  } catch (err) {
+    console.error('搜索联想失败:', err);
+    success(res, { tags: [], posts: [], users: [] }, 'success');
   }
 });
 

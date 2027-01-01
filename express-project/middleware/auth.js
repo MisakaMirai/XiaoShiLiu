@@ -1,6 +1,7 @@
 const { verifyToken, extractTokenFromHeader } = require('../utils/jwt');
 const { pool } = require('../config/config');
 const { HTTP_STATUS, RESPONSE_CODES } = require('../constants');
+const { error } = require('../utils/responseHelper')
 
 /**
  * 认证中间件 - 验证JWT token
@@ -10,10 +11,7 @@ async function authenticateToken(req, res, next) {
     const token = extractTokenFromHeader(req);
 
     if (!token) {
-      return res.status(HTTP_STATUS.UNAUTHORIZED).json({
-        code: RESPONSE_CODES.UNAUTHORIZED,
-        message: '访问令牌缺失'
-      });
+      return error(res, '访问令牌缺失', RESPONSE_CODES.UNAUTHORIZED, HTTP_STATUS.UNAUTHORIZED);
     }
 
     // 验证token
@@ -28,10 +26,7 @@ async function authenticateToken(req, res, next) {
       );
 
       if (adminRows.length === 0) {
-        return res.status(HTTP_STATUS.UNAUTHORIZED).json({
-          code: RESPONSE_CODES.UNAUTHORIZED,
-          message: '管理员不存在'
-        });
+        return error(res, '管理员不存在', RESPONSE_CODES.UNAUTHORIZED, HTTP_STATUS.UNAUTHORIZED);
       }
 
       // 检查管理员会话是否有效
@@ -41,10 +36,7 @@ async function authenticateToken(req, res, next) {
       );
 
       if (sessionRows.length === 0) {
-        return res.status(HTTP_STATUS.UNAUTHORIZED).json({
-          code: RESPONSE_CODES.UNAUTHORIZED,
-          message: '会话已过期，请重新登录'
-        });
+        return error(res, '会话已过期，请重新登录', RESPONSE_CODES.UNAUTHORIZED, HTTP_STATUS.UNAUTHORIZED);
       }
 
       // 将管理员信息添加到请求对象
@@ -59,10 +51,7 @@ async function authenticateToken(req, res, next) {
     } else {
       // 普通用户token验证
       if (!decoded.userId) {
-        return res.status(HTTP_STATUS.UNAUTHORIZED).json({
-          code: RESPONSE_CODES.UNAUTHORIZED,
-          message: '无效的访问令牌'
-        });
+        return error(res, '无效的访问令牌', RESPONSE_CODES.UNAUTHORIZED, HTTP_STATUS.UNAUTHORIZED);
       }
 
       // 检查用户是否存在且活跃
@@ -72,10 +61,7 @@ async function authenticateToken(req, res, next) {
       );
 
       if (userRows.length === 0) {
-        return res.status(HTTP_STATUS.UNAUTHORIZED).json({
-          code: RESPONSE_CODES.UNAUTHORIZED,
-          message: '用户不存在或已被禁用'
-        });
+        return error(res, '用户不存在或已被禁用', RESPONSE_CODES.UNAUTHORIZED, HTTP_STATUS.UNAUTHORIZED);
       }
 
       // 检查会话是否有效
@@ -85,10 +71,7 @@ async function authenticateToken(req, res, next) {
       );
 
       if (sessionRows.length === 0) {
-        return res.status(HTTP_STATUS.UNAUTHORIZED).json({
-          code: RESPONSE_CODES.UNAUTHORIZED,
-          message: '会话已过期，请重新登录'
-        });
+        return error(res, '会话已过期，请重新登录', RESPONSE_CODES.UNAUTHORIZED, HTTP_STATUS.UNAUTHORIZED);
       }
 
       // 将用户信息添加到请求对象
@@ -97,12 +80,9 @@ async function authenticateToken(req, res, next) {
 
       return next();
     }
-  } catch (error) {
-    console.error('Token验证失败:', error);
-    return res.status(HTTP_STATUS.UNAUTHORIZED).json({
-      code: RESPONSE_CODES.UNAUTHORIZED,
-      message: '无效的访问令牌'
-    });
+  } catch (err) {
+    console.error('Token验证失败:', err);
+    return error(res, '无效的访问令牌', RESPONSE_CODES.UNAUTHORIZED, HTTP_STATUS.UNAUTHORIZED);
   }
 }
 
@@ -115,17 +95,11 @@ async function authenticateToken(req, res, next) {
 function adminAuth(req, res, next) {
   authenticateToken(req, res, (err) => {
     if (err) {
-      return res.status(HTTP_STATUS.UNAUTHORIZED).json({
-        code: RESPONSE_CODES.UNAUTHORIZED,
-        message: '认证失败'
-      });
+      return error(res, '认证失败', RESPONSE_CODES.UNAUTHORIZED, HTTP_STATUS.UNAUTHORIZED);
     }
 
     if (!req.user || !req.user.type || req.user.type !== 'admin') {
-      return res.status(HTTP_STATUS.FORBIDDEN).json({
-        code: RESPONSE_CODES.FORBIDDEN,
-        message: '权限不足，需要管理员权限'
-      });
+      return error(res, '权限不足，需要管理员权限', RESPONSE_CODES.FORBIDDEN, HTTP_STATUS.FORBIDDEN);
     }
 
     next();
@@ -171,7 +145,7 @@ async function optionalAuth(req, res, next) {
     }
 
     next();
-  } catch (error) {
+  } catch (err) {
     // 如果token无效，设置user为null继续执行
     req.user = null;
     next();

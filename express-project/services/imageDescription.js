@@ -52,8 +52,8 @@ async function fetchImageDataUri(imageUrl) {
   const small = shrinkUrl(imageUrl);
   try {
     return await request(small);
-  } catch (error) {
-    if (small === imageUrl) throw error;
+  } catch (err) {
+    if (small === imageUrl) throw err;
     return request(imageUrl);
   }
 }
@@ -143,8 +143,8 @@ async function describeImage({ imageUrl, title, tags }) {
         cost,
         latencyMs: Date.now() - startedAt
       };
-    } catch (error) {
-      lastError = error.message;
+    } catch (err) {
+      lastError = err.message;
     }
   }
 

@@ -144,7 +144,7 @@ async function getQueryIntent(query) {
       }
     });
     return value;
-  } catch (error) {
+  } catch (err) {
     return null;
   }
 }
@@ -634,7 +634,7 @@ function responseFor({ keyword, tag, type, posts, tagStats, page, limit, total }
       keyword,
       tag,
       type,
-      data: posts,
+      list: posts,
       tagStats,
       pagination
     };
@@ -645,7 +645,7 @@ function responseFor({ keyword, tag, type, posts, tagStats, page, limit, total }
     tag,
     type,
     posts: {
-      data: posts,
+      list: posts,
       tagStats,
       pagination
     }
@@ -713,8 +713,8 @@ async function searchSemantic({ keyword, tag, type, page, limit, currentUserId }
       model = model || intentResult.value.model;
       addUsage(usage, intentResult.value.usage);
     }
-  } catch (error) {
-    console.warn('RAG 检索失败，回退关键词搜索:', error.message);
+  } catch (err) {
+    console.warn('RAG 检索失败，回退关键词搜索:', err.message);
     return null;
   }
 
@@ -738,8 +738,8 @@ async function searchSemantic({ keyword, tag, type, page, limit, currentUserId }
           sources: new Set(['text'])
         });
       }
-    } catch (error) {
-      console.warn('精确短语补召回失败，不影响语义结果:', error.message);
+    } catch (err) {
+      console.warn('精确短语补召回失败，不影响语义结果:', err.message);
     }
   }
 

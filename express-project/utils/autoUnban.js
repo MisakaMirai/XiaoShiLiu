@@ -37,8 +37,8 @@ const autoUnbanUsers = async () => {
       
       console.log(`● 自动解封 ${banResult.affectedRows} 个用户，重置 ${userResult.affectedRows} 个账号状态`);
     }
-  } catch (error) {
-    console.error('自动解封失败:', error);
+  } catch (err) {
+    console.error('自动解封失败:', err);
   }
 };
 

@@ -12,8 +12,8 @@ async function deleteLocalMedia(url) {
   try {
     await fs.rm(getMediaDir(match[1]), { recursive: true, force: true });
     return true;
-  } catch (error) {
-    console.error(`❌ 删除本地媒体失败: ${url}`, error.message);
+  } catch (err) {
+    console.error(`❌ 删除本地媒体失败: ${url}`, err.message);
     return false;
   }
 }

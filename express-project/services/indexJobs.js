@@ -28,9 +28,9 @@ async function markPostIndexDirty(postId, action = 0) {
          last_error = NULL`,
       [postId, action ? 1 : 0, nextRunAt]
     );
-  } catch (error) {
-    if (error.code !== 'ER_NO_SUCH_TABLE') {
-      console.warn('标记索引任务失败:', error.message);
+  } catch (err) {
+    if (err.code !== 'ER_NO_SUCH_TABLE') {
+      console.warn('标记索引任务失败:', err.message);
     }
   }
 }
@@ -96,8 +96,8 @@ async function runOnce() {
       `UPDATE post_index_jobs SET status = 2, last_error = NULL WHERE id IN (?)`,
       [ids]
     );
-  } catch (error) {
-    const message = String(error.name === 'AbortError' ? 'RAG 服务连接超时' : error.message).slice(0, 500);
+  } catch (err) {
+    const message = String(err.name === 'AbortError' ? 'RAG 服务连接超时' : err.message).slice(0, 500);
     if (message !== lastWarn) {
       lastWarn = message;
       console.warn('RAG 索引任务失败:', message);

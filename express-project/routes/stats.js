@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { HTTP_STATUS, RESPONSE_CODES } = require('../constants');
 const { success, error } = require('../utils/responseHelper');
 const { getMultipleTableStats } = require('../utils/statsHelper');
 
@@ -18,7 +19,7 @@ router.get('/', async (req, res) => {
     success(res, stats, '获取统计信息成功');
   } catch (err) {
     console.error('获取统计信息失败:', err);
-    error(res, '获取统计信息失败');
+    error(res, '获取统计信息失败', RESPONSE_CODES.ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 });
 
